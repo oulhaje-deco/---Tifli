@@ -1,0 +1,248 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Hardened Global Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 80 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUid(uid) {
+      return uid is string && uid.size() >= 1 && uid.size() <= 128 && uid.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidRole(role) {
+      return role == 'mama' || role == 'baba';
+    }
+
+    function isValidSmallStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isFamilyOwner(data) {
+      return isVerified() && data.ownerUid == request.auth.uid;
+    }
+
+    function isFamilyMemberOrInvited(data) {
+      return isVerified() && (
+        data.ownerUid == request.auth.uid ||
+        request.auth.uid in data.memberUids ||
+        (request.auth.token.email is string && request.auth.token.email.lower() in data.allowedEmails)
+      );
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidFamilySpace(data, familyId) {
+      return data.keys().hasAll([
+          'familyId', 'ownerUid', 'ownerEmail', 'memberUids', 'allowedEmails',
+          'data', 'lastUpdate', 'updatedBy', 'updatedByRole', 'updatedByUid',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'familyId', 'ownerUid', 'ownerEmail', 'memberUids', 'allowedEmails',
+          'babyName', 'data', 'lastUpdate', 'updatedBy', 'updatedByRole', 'updatedByUid',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.familyId)
+        && data.familyId == familyId
+        && isValidUid(data.ownerUid)
+        && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 200
+        && data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 10 && data.memberUids[0] is string
+        && isValidSmallStringList(data.allowedEmails, 10)
+        && (!('babyName' in data) || (data.babyName is string && data.babyName.size() <= 80))
+        && data.data is map
+        && (data.lastUpdate is int || data.lastUpdate is float) && data.lastUpdate > 0
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 80
+        && isValidRole(data.updatedByRole)
+        && data.updatedByUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidUserIndex(data, userId) {
+      return data.keys().hasAll(['uid', 'familyId', 'role', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'familyId', 'role', 'updatedAt'])
+        && isValidUid(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidId(data.familyId)
+        && isValidRole(data.role)
+        && data.updatedAt == request.time;
+    }
+
+    // ---- Shared Family Sync Document ----
+    match /familles/{familyId} {
+      allow get: if isValidId(familyId) && isFamilyMemberOrInvited(existing());
+
+      allow list: if isVerified() && (
+        resource.data.ownerUid == request.auth.uid ||
+        request.auth.uid in resource.data.memberUids ||
+        (request.auth.token.email is string && request.auth.token.email.lower() in resource.data.allowedEmails)
+      );
+
+      allow create: if isVerified()
+        && isValidId(familyId)
+        && isValidFamilySpace(incoming(), familyId)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().ownerEmail == request.auth.token.email.lower()
+        && incoming().memberUids.size() == 1
+        && incoming().memberUids[0] == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(familyId)
+        && isValidFamilySpace(incoming(), familyId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().familyId == existing().familyId
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action 1: Sync family baby data by any authorized member or invited email
+          (
+            isFamilyMemberOrInvited(existing())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'babyName', 'data', 'lastUpdate', 'updatedBy', 'updatedByRole', 'updatedByUid', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Invited partner appends ONLY themselves to memberUids (cannot remove existing members)
+          (
+            isFamilyMemberOrInvited(existing())
+            && !(request.auth.uid in existing().memberUids)
+            && request.auth.uid in incoming().memberUids
+            && incoming().memberUids.hasAll(existing().memberUids)
+            && incoming().memberUids.size() == existing().memberUids.size() + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberUids', 'updatedBy', 'updatedByRole', 'updatedByUid', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 3: Owner manages invited partner emails
+          (
+            isFamilyOwner(existing())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'allowedEmails', 'updatedBy', 'updatedByRole', 'updatedByUid', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(familyId) && isFamilyOwner(existing());
+    }
+
+    // ---- Private Per-User Family Pointer ----
+    match /users/{userId} {
+      allow get: if isValidUid(userId) && isVerified() && request.auth.uid == userId;
+      allow list: if isVerified() && resource.data.uid == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidUid(userId)
+        && isValidUserIndex(incoming(), userId);
+
+      allow update: if isVerified()
+        && isValidUid(userId)
+        && request.auth.uid == userId
+        && isValidUserIndex(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['familyId', 'role', 'updatedAt']);
+
+      allow delete: if isValidUid(userId) && isVerified() && request.auth.uid == userId;
+    }
+
+    // ---- Family Sharing Invitations ----
+    function isValidShareRole(role) {
+      return role == 'mama' || role == 'baba' || role == 'grandmother' || role == 'doctor';
+    }
+
+    function isValidInviteStatus(status) {
+      return status == 'pending' || status == 'accepted' || status == 'rejected';
+    }
+
+    function isValidInvitation(data) {
+      return data.keys().hasAll([
+          'familyId', 'ownerUid', 'senderName', 'senderRole', 'babyName',
+          'targetContact', 'contactType', 'role', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'familyId', 'ownerUid', 'senderName', 'senderRole', 'babyName',
+          'targetContact', 'contactType', 'role', 'status', 'respondedByUid',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.familyId)
+        && isValidUid(data.ownerUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && isValidRole(data.senderRole)
+        && data.babyName is string && data.babyName.size() >= 1 && data.babyName.size() <= 80
+        && data.targetContact is string && data.targetContact.size() >= 3 && data.targetContact.size() <= 200
+        && (data.contactType == 'email' || data.contactType == 'phone')
+        && isValidShareRole(data.role)
+        && isValidInviteStatus(data.status)
+        && (!('respondedByUid' in data) || isValidUid(data.respondedByUid))
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isInviteRecipient(data) {
+      return isVerified()
+        && request.auth.token.email is string
+        && data.targetContact == request.auth.token.email.lower();
+    }
+
+    match /invitations/{inviteId} {
+      allow get: if isValidId(inviteId) && isVerified() && (
+        existing().ownerUid == request.auth.uid || isInviteRecipient(existing())
+      );
+
+      allow list: if isVerified() && (
+        resource.data.ownerUid == request.auth.uid ||
+        (request.auth.token.email is string && resource.data.targetContact == request.auth.token.email.lower())
+      );
+
+      allow create: if isVerified()
+        && isValidId(inviteId)
+        && isValidInvitation(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && !('respondedByUid' in incoming())
+        && exists(/databases/$(database)/documents/familles/$(incoming().familyId))
+        && get(/databases/$(database)/documents/familles/$(incoming().familyId)).data.ownerUid == request.auth.uid;
+
+      allow update: if isVerified()
+        && isValidId(inviteId)
+        && isValidInvitation(incoming())
+        && existing().status == 'pending'
+        && (incoming().status == 'accepted' || incoming().status == 'rejected')
+        && isInviteRecipient(existing())
+        && incoming().respondedByUid == request.auth.uid
+        && incoming().familyId == existing().familyId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().targetContact == existing().targetContact
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'respondedByUid', 'updatedAt']);
+
+      allow delete: if isValidId(inviteId) && isVerified() && existing().ownerUid == request.auth.uid;
+    }
+  }
+}

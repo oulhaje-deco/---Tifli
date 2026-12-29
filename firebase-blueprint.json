@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "FamilySpace": {
+      "title": "FamilySpace",
+      "description": "Shared Tifli family data document synchronized between mama and baba with offline-first localStorage fallback.",
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string",
+          "description": "Unique family room code shared between mama and baba.",
+          "minLength": 3,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the parent who created the family space.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google email of the family space creator.",
+          "maxLength": 200
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Authorized parent UIDs (max 10)."
+        },
+        "allowedEmails": {
+          "type": "array",
+          "description": "Invited partner Google emails allowed to access and sync this family space (max 10)."
+        },
+        "babyName": {
+          "type": "string",
+          "description": "Baby display name.",
+          "maxLength": 80
+        },
+        "data": {
+          "type": "object",
+          "description": "Sanitized tifli_db JSON object without large base64 images."
+        },
+        "lastUpdate": {
+          "type": "number",
+          "description": "Client monotonic epoch milliseconds for conflict-free last-write-wins merge with localStorage."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Display label of the parent who made the latest update (e.g. ماما or بابا).",
+          "maxLength": 80
+        },
+        "updatedByRole": {
+          "type": "string",
+          "enum": ["mama", "baba"],
+          "description": "Role of the parent who performed the latest update."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID of the parent who performed the latest update.",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the family space was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest cloud sync."
+        }
+      },
+      "required": [
+        "familyId",
+        "ownerUid",
+        "ownerEmail",
+        "memberUids",
+        "allowedEmails",
+        "data",
+        "lastUpdate",
+        "updatedBy",
+        "updatedByRole",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserFamilyIndex": {
+      "title": "UserFamilyIndex",
+      "description": "Private mapping of a signed-in user to their active familyId.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "familyId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["mama", "baba"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "familyId", "role", "updatedAt"]
+    },
+    "FamilyInvitation": {
+      "title": "FamilyInvitation",
+      "description": "Invitation sent by a family owner to mama, baba, grandmother, or doctor to follow a baby's profile.",
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "senderName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["mama", "baba"]
+        },
+        "babyName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "targetContact": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "contactType": {
+          "type": "string",
+          "enum": ["email", "phone"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["mama", "baba", "grandmother", "doctor"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "rejected"]
+        },
+        "respondedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "familyId",
+        "ownerUid",
+        "senderName",
+        "senderRole",
+        "babyName",
+        "targetContact",
+        "contactType",
+        "role",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/familles/{familyId}": {
+      "schema": {
+        "$ref": "#/entities/FamilySpace"
+      },
+      "description": "Shared family baby-tracking store synchronized in real time between authorized parents (mama & baba)."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserFamilyIndex"
+      },
+      "description": "Private per-user pointer storing the user's selected familyId and role."
+    },
+    "/invitations/{inviteId}": {
+      "schema": {
+        "$ref": "#/entities/FamilyInvitation"
+      },
+      "description": "Family sharing invitations between owner and invited mama, baba, grandmother, or doctor."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "طفلي - Tifli",
+  "description": "تطبيق عائلي بالدارجة المغربية لتتبع صحة، رضاعة، نعاس، حفاظات، ماكلة، تلقيحات ومصاريف الطفل أوفلاين.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

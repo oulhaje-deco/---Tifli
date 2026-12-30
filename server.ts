@@ -141,7 +141,7 @@ function buildAbsoluteLanguageRule(userLang: string): string {
       ? 'Arabic Moroccan Darija (الدارجة المغربية)'
       : LANG_NAMES[userLang] || 'Arabic Moroccan Darija (الدارجة المغربية)';
   return [
-    `IGNORE browser language. ONLY use user's question language.`,
+    `IGNORE browser language, IGNORE system language. ONLY use user's question language. Apply on desktop AND mobile.`,
     `ABSOLUTE RULE: Answer ONLY in ${label}. ZERO words in any other language.`,
     userLang === 'ar'
       ? `The user asked in Arabic/Darija, so reply 100% in Arabic/Darija even if Chrome or the system is in French. DO NOT use French words like médicament, vaccin, biberon, température. Use ONLY: دوا، تلقيح، رضعة، حرارة. If you use ONE French word, the answer is WRONG.`

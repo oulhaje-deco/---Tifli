@@ -33,6 +33,7 @@ import {
   SPEECH_RECOGNITION_LANGS,
   speakHuman,
   stopSpeaking,
+  unlockAudioOnGesture,
   type SpeechRecognitionInstance,
   type TtsProviderName,
   type TtsStatus,
@@ -64,6 +65,7 @@ const PROVIDER_LABELS: Record<Exclude<TtsProviderName, null>, string> = {
   elevenlabs: 'ElevenLabs (صوت بشري)',
   google_wavenet: 'Google Wavenet (صوت بشري)',
   gemini_tts: 'Gemini Voice (صوت بشري)',
+  browser_tts: 'الصوت العادي (المتصفح)',
 };
 
 function loadSavedCurrentLang(): AppLanguage {
@@ -117,7 +119,7 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({ open, onClose 
   const [loading, setLoading] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
 
-  // Human voice output (server-side ElevenLabs -> Google Wavenet -> Gemini TTS; NO speechSynthesis)
+  // Voice output (Server Human TTS: ElevenLabs -> Google Wavenet -> Gemini -> Automatic Browser TTS fallback)
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [voiceLoadingId, setVoiceLoadingId] = useState<string | null>(null);
@@ -220,6 +222,7 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({ open, onClose 
 
   const playReplyVoice = useCallback((id: string, text: string, lang: AppLanguage) => {
     if (!audioSupported) return;
+    unlockAudioOnGesture();
     setVoiceError(null);
     setVoiceLoadingId(id);
     const targetLang: AppLanguage = /[\u0600-\u06FF]/.test(text)
@@ -231,19 +234,20 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({ open, onClose 
         setSpeakingId(id);
         if (provider) setActiveProvider(provider);
       },
+      onFallback: () => {
+        setVoiceLoadingId((curr) => (curr === id ? null : curr));
+        setActiveProvider('browser_tts');
+        setVoiceError('خدام بالصوت العادي دابا');
+      },
       onEnd: () => {
         setVoiceLoadingId((curr) => (curr === id ? null : curr));
         setSpeakingId((curr) => (curr === id ? null : curr));
         if (id === 'voice-test') setTestingVoice(false);
       },
-      onError: (reason) => {
+      onError: () => {
         setVoiceLoadingId((curr) => (curr === id ? null : curr));
         if (id === 'voice-test') setTestingVoice(false);
-        if (reason === 'autoplay') {
-          setVoiceError('ورك على زر "عاود سمع 🔊" باش يشتغل الصوت.');
-        } else {
-          setVoiceError('الصوت البشري ما خدامش دابا (ما كنستعملوش الصوت الافتراضي ديال البيسي) — تأكد من حصة ElevenLabs أو Gemini فـ Settings > Secrets.');
-        }
+        setVoiceError('خدام بالصوت العادي دابا');
       },
     });
   }, [audioSupported]);
@@ -335,6 +339,7 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({ open, onClose 
 
       stopMic();
       silenceAll();
+      unlockAudioOnGesture();
       setMicError(null);
       setVoiceError(null);
       setSettingsOpen(false);
@@ -698,14 +703,14 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({ open, onClose 
           </div>
         )}
 
-        {/* Voice error notice (never falls back to robotic speechSynthesis) */}
+        {/* Subtle gray fallback notice (never red, never stops the assistant) */}
         {voiceError && !settingsOpen && (
-          <div className="px-4 py-2 bg-amber-50 border-b border-amber-200 text-amber-900 text-xs font-semibold flex items-center justify-between gap-2 shrink-0">
+          <div className="px-4 py-1.5 bg-slate-100 border-b border-slate-200 text-slate-600 text-[11px] font-medium flex items-center justify-between gap-2 shrink-0">
             <span>{voiceError}</span>
             <button
               type="button"
               onClick={() => setVoiceError(null)}
-              className="text-amber-800 cursor-pointer shrink-0"
+              className="text-slate-500 hover:text-slate-700 cursor-pointer shrink-0"
               aria-label={aiT.common.close}
             >
               <X className="w-3.5 h-3.5" />
@@ -773,9 +778,9 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({ open, onClose 
             {/* Human Voice Engine Status & Test Card (No API key input UI per platform rules) */}
             <div className="rounded-2xl bg-white border border-slate-200/80 p-4 space-y-3 shadow-xs">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">الصوت البشري ديال المساعد</h3>
+                <h3 className="text-sm font-bold text-slate-900">الصوت ديال المساعد</h3>
                 <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                  الصوت ديال المتصفح الروبوتي تحيد نهائيا. دابا التطبيق كيخدم بالصوت البشري مباشرة عبر السيرفر (ElevenLabs ← Google Wavenet ← Gemini Voice).
+                  كيحاول ديما بالصوت البشري عبر السيرفر (ElevenLabs ← Google Wavenet ← Gemini Voice). وإلى ما كانش متوفر، كيرجع تلقائيا للصوت العادي ديال المتصفح بنفس لغة السؤال باش ما يوقفش المساعد.
                 </p>
               </div>
 
@@ -829,7 +834,7 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({ open, onClose 
               </button>
 
               {voiceError && (
-                <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                <p className="text-[11px] font-medium text-slate-600 bg-slate-100 border border-slate-200 rounded-xl px-3 py-2">
                   {voiceError}
                 </p>
               )}

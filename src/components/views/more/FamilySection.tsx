@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Bell, Check, Copy, FileText, Images, LogIn, Send, Trash2, Users } from 'lucide-react';
+import { Bell, Check, Contact, Copy, FileText, Images, Link2, LogIn, MessageCircle, Send, Trash2, Users } from 'lucide-react';
 import { useTifli } from '../../../store/tifliStore';
 import { FamilyMemberRole } from '../../../types/tifli';
 import {
@@ -36,7 +36,22 @@ export const FamilySection: React.FC<{
   const [sending, setSending] = useState(false);
   const [inviteErr, setInviteErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [viewer, setViewer] = useState<{ photo: string; caption: string } | null>(null);
+
+  const inviteUrl = useMemo(() => {
+    if (typeof window === 'undefined') return '';
+    return `${window.location.origin}/?invite=${encodeURIComponent(familyId)}`;
+  }, [familyId]);
+
+  const whatsappShareUrl = useMemo(() => {
+    const msg = fmt(t.family.whatsappMessage, {
+      baby: db.baby.name,
+      code: familyId,
+      link: inviteUrl,
+    });
+    return `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  }, [db.baby.name, familyId, inviteUrl, t.family.whatsappMessage]);
 
   // Strictly photos ONLY — ZERO medical info shown in the family album!
   const familyPhotos = useMemo(() => {
@@ -69,6 +84,39 @@ export const FamilySection: React.FC<{
       setTimeout(() => setCopied(false), 2000);
     } catch {
       showToast(`${t.family.familyCodeLabel} ${familyId}`);
+    }
+  };
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setLinkCopied(true);
+      showToast(t.family.linkCopiedToast);
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      showToast(inviteUrl);
+    }
+  };
+
+  const handlePickContact = async () => {
+    const nav = navigator as Navigator & {
+      contacts?: {
+        select: (props: string[], opts?: { multiple?: boolean }) => Promise<Array<{ tel?: string[]; email?: string[] }>>;
+      };
+    };
+    if (!nav.contacts || typeof nav.contacts.select !== 'function') {
+      showToast(t.family.contactsNotSupported);
+      return;
+    }
+    try {
+      const picked = await nav.contacts.select(['tel', 'email'], { multiple: false });
+      const first = picked?.[0];
+      const value = first?.tel?.[0] || first?.email?.[0] || '';
+      if (value) {
+        setInviteTo(value);
+      }
+    } catch {
+      // User dismissed or cancelled picker
     }
   };
 
@@ -186,7 +234,17 @@ export const FamilySection: React.FC<{
 
         <form onSubmit={handleSendInvite} className="space-y-3.5">
           <div>
-            <FieldLabel>{t.family.contactLabel}</FieldLabel>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <FieldLabel>{t.family.contactLabel}</FieldLabel>
+              <button
+                type="button"
+                onClick={handlePickContact}
+                className="min-h-[34px] px-2.5 rounded-xl bg-[#EBF8FB] text-[#0E7490] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Contact className="w-3.5 h-3.5" />
+                <span>{t.family.pickContactBtn}</span>
+              </button>
+            </div>
             <input
               type="text"
               dir="ltr"
@@ -208,6 +266,7 @@ export const FamilySection: React.FC<{
               <option value="mama">{t.family.roles.mama.description}</option>
               <option value="baba">{t.family.roles.baba.description}</option>
               <option value="grandmother">{t.family.roles.grandmother.description}</option>
+              <option value="aunt">{t.family.roles.aunt.description}</option>
               <option value="doctor">{t.family.roles.doctor.description}</option>
             </select>
           </div>
@@ -226,6 +285,27 @@ export const FamilySection: React.FC<{
             <Send className="w-4 h-4" />
             <span>{sending ? t.family.sending : t.family.sendInviteBtn}</span>
           </button>
+
+          {/* Share Invite Link + WhatsApp */}
+          <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="min-h-[44px] rounded-2xl bg-[#F4F7F9] border border-slate-200 text-slate-800 font-bold text-xs inline-flex items-center justify-center gap-1.5 hover:border-[#7ED6E8] cursor-pointer"
+            >
+              {linkCopied ? <Check className="w-4 h-4 text-[#15803D]" /> : <Link2 className="w-4 h-4 text-[#0E7490]" />}
+              <span>{linkCopied ? t.family.copied : t.family.copyLinkBtn}</span>
+            </button>
+            <a
+              href={whatsappShareUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] rounded-2xl bg-[#EFFBEE] border border-[#A8E6A3] text-[#15803D] font-bold text-xs inline-flex items-center justify-center gap-1.5 hover:bg-[#A8E6A3]/40 transition"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>{t.family.shareWhatsappBtn}</span>
+            </a>
+          </div>
 
           <p className="text-xs text-slate-500">{t.family.inviteHint}</p>
         </form>

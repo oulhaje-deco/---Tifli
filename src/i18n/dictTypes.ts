@@ -202,6 +202,19 @@ export interface Translations {
     shopDiapersCat: string;
     shopMilkName: string;
     shopMilkCat: string;
+    toggleTitle: string;
+    prefLabels: {
+      feed: string;
+      diaper: string;
+      medicine: string;
+      vaccine: string;
+      fever: string;
+    };
+  };
+  quickAdd: {
+    buttonLabel: string;
+    title: string;
+    feed150: string;
   };
   dashboard: {
     heroBoy: string;
@@ -389,6 +402,12 @@ export interface Translations {
     feedNotePlaceholder: string;
     saveFeedNow: string;
     wokeToast: string;
+    activitiesTitle: string;
+    bath: string;
+    play: string;
+    laugh: string;
+    noActivities: string;
+    activitySaved: string;
   };
   diapers: {
     title: string;
@@ -620,6 +639,12 @@ export interface Translations {
     albumTitle: string;
     albumDesc: string;
     noPhotos: string;
+    pickContactBtn: string;
+    contactsNotSupported: string;
+    copyLinkBtn: string;
+    linkCopiedToast: string;
+    shareWhatsappBtn: string;
+    whatsappMessage: string;
     roles: Record<FamilyMemberRole, { label: string; description: string }>;
   };
   sync: {
@@ -745,5 +770,49 @@ export interface Translations {
     sleepCount: string;
     sleepAvg: string;
     footerNote: string;
+  };
+  assistant: {
+    buttonLabel: string;
+    title: string;
+    subtitle: string;
+    placeholder: string;
+    send: string;
+    thinking: string;
+    sourceData: string;
+    sourceGemini: string;
+    clearChat: string;
+    safetyNote: string;
+    medGiven: string;
+    medPending: string;
+    quickFeed: string;
+    quickMedicine: string;
+    quickMeals: string;
+    quickWeight: string;
+    quickVaccine: string;
+    quickSleep: string;
+    localFeedReply: string;
+    localGrowthReply: string;
+    localVaccineReply: string;
+    localSleepReply: string;
+    localDiaperReply: string;
+    localMedicineReply: string;
+    micStart: string;
+    micListening: string;
+    micAutoSendHint: string;
+    micNotSupported: string;
+    micPermissionDenied: string;
+    micError: string;
+    uploadAudioBtn: string;
+    transcribingAudio: string;
+    audioTooLarge: string;
+    audioUploadError: string;
+    voiceOn: string;
+    voiceOff: string;
+    stopSpeaking: string;
+    speakMessage: string;
+    sourcesLabel: string;
+    errApiKey: string;
+    errRateLimit: string;
+    errGeneric: string;
   };
 }

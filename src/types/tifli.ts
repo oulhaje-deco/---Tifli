@@ -1,6 +1,6 @@
 export type AppLanguage = 'ar' | 'fr' | 'en' | 'es' | 'tzm' | 'nl' | 'de' | 'it';
 export type ParentRole = 'mama' | 'baba';
-export type FamilyMemberRole = 'mama' | 'baba' | 'grandmother' | 'doctor';
+export type FamilyMemberRole = 'mama' | 'baba' | 'grandmother' | 'aunt' | 'doctor';
 
 export type InviteStatus = 'pending' | 'accepted' | 'rejected';
 
@@ -152,7 +152,24 @@ export interface DiaperRecord extends EntryMeta {
   color: DiaperColor;
   consistency: DiaperConsistency;
   status: DiaperHealthStatus;
+  photo?: string;
   note?: string;
+}
+
+export type DailyActivityType = 'bath' | 'play' | 'laugh';
+
+export interface DailyActivity extends EntryMeta {
+  time: string; // ISO
+  type: DailyActivityType;
+  note?: string;
+}
+
+export interface AlertPreferences {
+  feed: boolean;
+  diaper: boolean;
+  medicine: boolean;
+  vaccine: boolean;
+  fever: boolean;
 }
 
 export interface DiaperStock {
@@ -259,6 +276,8 @@ export interface TifliDB {
   shoppingList: ShoppingItem[];
   events: ImportantEvent[];
   notes: FreeNote[];
+  activities?: DailyActivity[];
+  alertPrefs?: AlertPreferences;
 }
 
 export type MainTab = 'dashboard' | 'health' | 'daily' | 'diapers' | 'meals' | 'more';

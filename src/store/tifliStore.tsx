@@ -170,7 +170,7 @@ export function createSeedDB(options?: {
       { id: 'gr-2', date: makeDate(2), weightKg: 5.5, heightCm: 58, headCm: 39, note: 'فحص شهرين', ...mama, addedAt: isoDaysAgoAt(190, 10, 30) },
       { id: 'gr-4', date: makeDate(4), weightKg: 6.9, heightCm: 63.5, headCm: 41.5, note: 'فحص 4 شهور', ...baba, addedAt: isoDaysAgoAt(130, 11, 0) },
       { id: 'gr-6', date: makeDate(6), weightKg: 7.8, heightCm: 67.5, headCm: 43.2, note: 'بداية الماكلة', ...mama, addedAt: isoDaysAgoAt(70, 15, 20) },
-      { id: 'gr-8', date: dateOffsetISO(-5), weightKg: 8.7, heightCm: 71, headCm: 44.6, note: 'صحتو مزيانة تبارك الله', ...mama, addedAt: isoDaysAgoAt(5, 16, 10) },
+      { id: 'gr-8', date: dateOffsetISO(-5), weightKg: 8.7, heightCm: 66.8, headCm: 45.2, note: 'صحتو مزيانة تبارك الله', ...mama, addedAt: isoDaysAgoAt(5, 16, 10) },
     ],
     vaccines,
     appointments: [
@@ -303,6 +303,18 @@ export function createSeedDB(options?: {
       { id: 'nt-1', date: todayISO(), text: 'اليوم ضحك بزاف مع بابا فوق السداري وكان فرحان.', ...mama, addedAt: isoHoursAgo(2) },
       { id: 'nt-2', date: dateOffsetISO(-3), text: 'اليوم ما بغاش ياكل الكوسا بوحدها، خلطناها مع خيزو وكلاتو.', ...mama, addedAt: isoDaysAgoAt(3, 14, 0) },
     ],
+    activities: [
+      { id: 'act-1', time: isoHoursAgo(5), type: 'bath', note: 'حمام دافئ قبل القيلولة', ...mama, addedAt: isoHoursAgo(5) },
+      { id: 'act-2', time: isoHoursAgo(2.2), type: 'play', note: 'لعب بالمكعبات الملونة', ...baba, addedAt: isoHoursAgo(2.2) },
+      { id: 'act-3', time: isoHoursAgo(1.1), type: 'laugh', note: 'ضحك بصوت عالي مع بابا', ...mama, addedAt: isoHoursAgo(1.1) },
+    ],
+    alertPrefs: {
+      feed: true,
+      diaper: true,
+      medicine: true,
+      vaccine: true,
+      fever: true,
+    },
   };
 }
 
@@ -359,6 +371,14 @@ export function createEmptyDB(
     shoppingList: [],
     events: [],
     notes: [],
+    activities: [],
+    alertPrefs: {
+      feed: true,
+      diaper: true,
+      medicine: true,
+      vaccine: true,
+      fever: true,
+    },
   };
 }
 
@@ -708,6 +728,7 @@ export const TifliProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           cloud.updatedByUid !== firebaseUser.uid
         ) {
           suppressNextPushRef.current = true;
+          const prevFeedCount = dbRef.current.feeds.length;
           const merged = mergeCloudIntoLocal(
             dbRef.current,
             cloud.data as Partial<TifliDB>,
@@ -715,7 +736,14 @@ export const TifliProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           );
           setDb(merged);
           const heart = cloud.updatedByRole === 'mama' ? '❤️' : '💙';
-          showToast(`تحدثات البيانات من ${cloud.updatedBy || 'العائلة'} ${heart}`);
+          const who = cloud.updatedBy || 'العائلة';
+          if (merged.feeds.length > prevFeedCount) {
+            const latestFeed = [...merged.feeds].sort((a, b) => b.addedAt.localeCompare(a.addedAt))[0];
+            const amt = latestFeed?.amountMl ? ` ${latestFeed.amountMl}مل` : '';
+            showToast(`${who} زادت رضعة${amt} ✅`);
+          } else {
+            showToast(`تحدثات البيانات من ${who} ${heart}`);
+          }
         }
       },
       (error) => {

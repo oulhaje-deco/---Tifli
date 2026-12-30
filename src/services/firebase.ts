@@ -152,6 +152,14 @@ export function mergeCloudIntoLocal(localDb: TifliDB, cloudData: Partial<TifliDB
     photo: m.photo || localMemPhotoById.get(m.id) || '',
   }));
 
+  const localDiaperPhotoById = new Map(
+    localDb.diapers.map((d) => [d.id, d.photo])
+  );
+  const diapers = (cloudData.diapers ?? localDb.diapers).map((d) => ({
+    ...d,
+    photo: d.photo || localDiaperPhotoById.get(d.id) || undefined,
+  }));
+
   return {
     ...localDb,
     ...cloudData,
@@ -167,5 +175,6 @@ export function mergeCloudIntoLocal(localDb: TifliDB, cloudData: Partial<TifliDB
     appointments,
     milestones,
     memories,
+    diapers,
   };
 }

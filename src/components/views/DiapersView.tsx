@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Minus, Plus, ShieldAlert, ShoppingCart, Trash2 } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Camera, Minus, Plus, ShieldAlert, ShoppingCart, Trash2, X } from 'lucide-react';
 import { fmt, formatTimeAgoLocalized } from '../../i18n';
 import { useTifli } from '../../store/tifliStore';
 import {
@@ -9,6 +9,7 @@ import {
   DiaperType,
 } from '../../types/tifli';
 import {
+  fileToCompressedDataUrl,
   formatTimeHM,
   hoursSince,
   isSameDay,
@@ -33,6 +34,9 @@ export const DiapersView: React.FC = () => {
   const [dStatus, setDStatus] = useState<DiaperHealthStatus>('normal');
   const [dTime, setDTime] = useState(isoToLocalDateTimeInput(new Date().toISOString()));
   const [dNote, setDNote] = useState('');
+  const [dPhoto, setDPhoto] = useState<string | undefined>(undefined);
+  const [photoViewer, setPhotoViewer] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   const today = todayISO();
 
@@ -69,7 +73,21 @@ export const DiapersView: React.FC = () => {
     setDStatus('normal');
     setDTime(isoToLocalDateTimeInput(new Date().toISOString()));
     setDNote('');
+    setDPhoto(undefined);
     setSheetOpen(true);
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await fileToCompressedDataUrl(file, 640, 0.72);
+      setDPhoto(dataUrl);
+    } catch {
+      showToast(t.common.photoReadError);
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleSaveDiaper = (e: React.FormEvent) => {
@@ -88,6 +106,7 @@ export const DiapersView: React.FC = () => {
           color: dColor,
           consistency: dConsistency,
           status: finalStatus,
+          photo: dPhoto,
           note: dNote.trim() || undefined,
         },
         ...prev.diapers,
@@ -352,6 +371,19 @@ export const DiapersView: React.FC = () => {
                         {formatTimeHM(d.time)} · {formatTimeAgoLocalized(d.time, language)}
                       </p>
                       {d.note && <p className="text-xs text-slate-600 mt-0.5">{d.note}</p>}
+                      {d.photo && (
+                        <button
+                          type="button"
+                          onClick={() => setPhotoViewer(d.photo || null)}
+                          className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#0E7490] hover:underline cursor-pointer"
+                        >
+                          <img
+                            src={d.photo}
+                            alt={t.common.uploadedPhotoAlt}
+                            className="w-10 h-10 rounded-lg object-cover border border-slate-200"
+                          />
+                        </button>
+                      )}
                       <AuthorStamp role={d.addedByRole} name={d.addedByName} at={d.addedAt} />
                     </div>
                     <button
@@ -488,6 +520,39 @@ export const DiapersView: React.FC = () => {
           )}
 
           <div>
+            <FieldLabel>{t.common.uploadPhoto}</FieldLabel>
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handlePhotoUpload}
+            />
+            {dPhoto ? (
+              <div className="flex items-center gap-3">
+                <img src={dPhoto} alt={t.common.uploadedPhotoAlt} className="w-16 h-16 rounded-xl object-cover border border-slate-200" />
+                <button
+                  type="button"
+                  onClick={() => setDPhoto(undefined)}
+                  className="min-h-[40px] px-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>{t.common.deletePhoto}</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => photoInputRef.current?.click()}
+                className="w-full min-h-[46px] rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-slate-700 text-sm font-bold inline-flex items-center justify-center gap-2 hover:border-[#7ED6E8] cursor-pointer"
+              >
+                <Camera className="w-4 h-4 text-[#0E7490]" />
+                <span>{t.common.uploadPhoto}</span>
+              </button>
+            )}
+          </div>
+
+          <div>
             <FieldLabel>{t.common.noteOptional}</FieldLabel>
             <input type="text" value={dNote} onChange={(e) => setDNote(e.target.value)} className={inputClass} />
           </div>
@@ -497,6 +562,15 @@ export const DiapersView: React.FC = () => {
           </button>
         </form>
       </BottomSheet>
+
+      {photoViewer && (
+        <div
+          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
+          onClick={() => setPhotoViewer(null)}
+        >
+          <img src={photoViewer} alt={t.common.uploadedPhotoAlt} className="max-w-full max-h-[82vh] rounded-2xl object-contain" />
+        </div>
+      )}
     </div>
   );
 };

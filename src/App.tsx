@@ -6,13 +6,17 @@ import {
   HeartPulse,
   Home,
   LayoutGrid,
+  Plus,
+  Sparkles,
   Utensils,
 } from 'lucide-react';
 import { AlertsDrawer } from './components/AlertsDrawer';
+import { AssistantDrawer } from './components/AssistantDrawer';
 import { LanguageSwitcher } from './components/common/LanguageSwitcher';
 import { OfflineIndicator, PWAInstallButton } from './components/common/UI';
 import { OnboardingModal } from './components/OnboardingModal';
 import { PrintableReportModal, PrintReportKind } from './components/PrintableReports';
+import { QuickAddSheet } from './components/QuickAddSheet';
 import { DailyView } from './components/views/DailyView';
 import { DashboardView } from './components/views/DashboardView';
 import { DiapersView } from './components/views/DiapersView';
@@ -38,6 +42,8 @@ const TifliShell: React.FC = () => {
   const [healthSubTab, setHealthSubTab] = useState<HealthSubTab | undefined>(undefined);
   const [moreSubTab, setMoreSubTab] = useState<MoreSubTab | undefined>(undefined);
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [printKind, setPrintKind] = useState<PrintReportKind>(null);
 
   const navigate = (tab: MainTab, subTab?: string) => {
@@ -88,10 +94,19 @@ const TifliShell: React.FC = () => {
             })}
           </nav>
 
-          {/* Zone 3: Language Switcher + Install Button + Smart Alerts Bell */}
+          {/* Zone 3: Language Switcher + Install Button + Assistant + Smart Alerts Bell */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <LanguageSwitcher />
             <PWAInstallButton variant="header" />
+            <button
+              type="button"
+              onClick={() => setAssistantOpen(true)}
+              className="min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center text-[#0E7490] bg-[#EBF8FB] hover:bg-[#7ED6E8]/30 transition cursor-pointer shrink-0"
+              aria-label={t.assistant.buttonLabel}
+              title={t.assistant.buttonLabel}
+            >
+              <Sparkles className="w-5 h-5" />
+            </button>
             <button
               type="button"
               onClick={() => setAlertsOpen(true)}
@@ -211,7 +226,37 @@ const TifliShell: React.FC = () => {
       )}
 
       <OfflineIndicator />
+
+      {/* Floating Quick Add "+" Button (bottom-left) */}
+      {!assistantOpen && !quickAddOpen && (
+        <button
+          type="button"
+          onClick={() => setQuickAddOpen(true)}
+          aria-label={t.quickAdd.buttonLabel}
+          title={t.quickAdd.buttonLabel}
+          className="fixed left-4 bottom-20 lg:left-6 lg:bottom-6 z-40 h-14 px-4 rounded-full bg-[#0E7490] text-white shadow-lg hover:bg-[#0C637A] active:scale-95 transition flex items-center justify-center gap-1.5 font-bold text-sm cursor-pointer no-print"
+        >
+          <Plus className="w-5 h-5" />
+          <span className="hidden sm:inline">{t.quickAdd.buttonLabel}</span>
+        </button>
+      )}
+
+      {/* Floating Assistant Button (bottom-right) */}
+      {!assistantOpen && (
+        <button
+          type="button"
+          onClick={() => setAssistantOpen(true)}
+          aria-label={t.assistant.buttonLabel}
+          title={t.assistant.buttonLabel}
+          className="fixed right-4 bottom-20 lg:right-6 lg:bottom-6 z-40 w-14 h-14 rounded-full bg-white border-2 border-[#7ED6E8] shadow-lg hover:bg-[#EBF8FB] active:scale-95 transition flex items-center justify-center text-2xl cursor-pointer no-print"
+        >
+          <span role="img" aria-hidden="true">🤖</span>
+        </button>
+      )}
+
+      <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} onNavigate={navigate} />
       <AlertsDrawer open={alertsOpen} onClose={() => setAlertsOpen(false)} onNavigate={navigate} />
+      <AssistantDrawer open={assistantOpen} onClose={() => setAssistantOpen(false)} />
       <PrintableReportModal kind={printKind} onClose={() => setPrintKind(null)} />
       <OnboardingModal />
     </div>

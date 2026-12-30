@@ -8,10 +8,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertTriangle, Baby, Moon, Plus, Sun, Trash2 } from 'lucide-react';
+import { AlertTriangle, Baby, Bath, Gamepad2, Moon, Plus, Smile, Sun, Trash2 } from 'lucide-react';
 import { fmt, formatDurationLocalized, formatTimeAgoLocalized } from '../../i18n';
 import { useTifli } from '../../store/tifliStore';
-import { FeedType } from '../../types/tifli';
+import { DailyActivityType, FeedType } from '../../types/tifli';
 import {
   dateOffsetISO,
   formatTimeHM,
@@ -184,6 +184,19 @@ export const DailyView: React.FC = () => {
     setFeedOpen(false);
     showToast(t.dashboard.feedSaved);
   };
+
+  const logActivity = (type: DailyActivityType) => {
+    updateDB((prev) => ({
+      ...prev,
+      activities: [
+        { ...makeMeta('act'), time: new Date().toISOString(), type },
+        ...(prev.activities ?? []),
+      ],
+    }));
+    showToast(t.daily.activitySaved);
+  };
+
+  const activities = db.activities ?? [];
 
   return (
     <div className="space-y-5">
@@ -370,6 +383,74 @@ export const DailyView: React.FC = () => {
                       }))
                     }
                     className="min-h-[44px] min-w-[44px] rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
+                    aria-label={t.common.delete}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+          </div>
+        )}
+      </section>
+
+      {/* Daily Activities: Bath / Play / Laugh */}
+      <section className="bg-white rounded-3xl p-5 shadow-xs border border-slate-100 space-y-4">
+        <h2 className="text-xl font-bold text-slate-900">{t.daily.activitiesTitle}</h2>
+        <div className="grid grid-cols-3 gap-2.5">
+          <button
+            type="button"
+            onClick={() => logActivity('bath')}
+            className="min-h-[60px] rounded-2xl bg-[#EBF8FB] border border-[#7ED6E8] text-[#0E7490] font-bold text-sm flex flex-col items-center justify-center gap-1 hover:bg-[#7ED6E8]/35 transition cursor-pointer"
+          >
+            <Bath className="w-5 h-5" />
+            <span>{t.daily.bath}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => logActivity('play')}
+            className="min-h-[60px] rounded-2xl bg-[#EFFBEE] border border-[#A8E6A3] text-[#15803D] font-bold text-sm flex flex-col items-center justify-center gap-1 hover:bg-[#A8E6A3]/40 transition cursor-pointer"
+          >
+            <Gamepad2 className="w-5 h-5" />
+            <span>{t.daily.play}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => logActivity('laugh')}
+            className="min-h-[60px] rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 font-bold text-sm flex flex-col items-center justify-center gap-1 hover:bg-amber-100 transition cursor-pointer"
+          >
+            <Smile className="w-5 h-5" />
+            <span>{t.daily.laugh}</span>
+          </button>
+        </div>
+
+        {activities.length === 0 ? (
+          <p className="text-sm text-slate-500 text-center py-2">{t.daily.noActivities}</p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {[...activities]
+              .sort((a, b) => b.time.localeCompare(a.time))
+              .slice(0, 8)
+              .map((act) => (
+                <div key={act.id} className="py-2.5 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">
+                      {act.type === 'bath' ? t.daily.bath : act.type === 'play' ? t.daily.play : t.daily.laugh}
+                    </p>
+                    <p className="text-xs text-slate-500 tabular-nums">
+                      {formatTimeHM(act.time)} · {formatTimeAgoLocalized(act.time, language)}
+                    </p>
+                    {act.note && <p className="text-xs text-slate-600 mt-0.5">{act.note}</p>}
+                    <AuthorStamp role={act.addedByRole} name={act.addedByName} at={act.addedAt} />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDB((prev) => ({
+                        ...prev,
+                        activities: (prev.activities ?? []).filter((x) => x.id !== act.id),
+                      }))
+                    }
+                    className="min-h-[42px] min-w-[42px] rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
                     aria-label={t.common.delete}
                   >
                     <Trash2 className="w-4 h-4" />

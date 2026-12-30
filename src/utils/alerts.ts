@@ -5,109 +5,124 @@ import { daysUntilDate, getVaccineExpectedDate, hoursSince } from './dateUtils';
 export function computeSmartAlerts(db: TifliDB, lang: AppLanguage = 'ar'): SmartAlert[] {
   const t = getTranslations(lang);
   const alerts: SmartAlert[] = [];
+  const prefs = {
+    feed: db.alertPrefs?.feed ?? true,
+    diaper: db.alertPrefs?.diaper ?? true,
+    medicine: db.alertPrefs?.medicine ?? true,
+    vaccine: db.alertPrefs?.vaccine ?? true,
+    fever: db.alertPrefs?.fever ?? true,
+  };
 
   // 1. Danger diaper in last 24h (green or watery)
-  const latestDangerDiaper = [...db.diapers]
-    .sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())
-    .find(
-      (d) =>
-        hoursSince(d.time) <= 24 &&
-        (d.color === 'green' || d.consistency === 'watery' || d.status === 'issue')
-    );
+  if (prefs.diaper) {
+    const latestDangerDiaper = [...db.diapers]
+      .sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())
+      .find(
+        (d) =>
+          hoursSince(d.time) <= 24 &&
+          (d.color === 'green' || d.consistency === 'watery' || d.status === 'issue')
+      );
 
-  if (latestDangerDiaper) {
-    alerts.push({
-      id: `diaper-danger-${latestDangerDiaper.id}`,
-      severity: 'danger',
-      title: t.alerts.diaperDangerTitle,
-      description:
-        latestDangerDiaper.color === 'green'
-          ? t.alerts.diaperDangerGreen
-          : latestDangerDiaper.consistency === 'watery'
-            ? t.alerts.diaperDangerWatery
-            : t.alerts.diaperDangerIssue,
-      actionLabel: t.alerts.viewDiapers,
-      actionType: 'nav',
-      targetTab: 'diapers',
-    });
+    if (latestDangerDiaper) {
+      alerts.push({
+        id: `diaper-danger-${latestDangerDiaper.id}`,
+        severity: 'danger',
+        title: t.alerts.diaperDangerTitle,
+        description:
+          latestDangerDiaper.color === 'green'
+            ? t.alerts.diaperDangerGreen
+            : latestDangerDiaper.consistency === 'watery'
+              ? t.alerts.diaperDangerWatery
+              : t.alerts.diaperDangerIssue,
+        actionLabel: t.alerts.viewDiapers,
+        actionType: 'nav',
+        targetTab: 'diapers',
+      });
+    }
   }
 
-  // 2. High fever in last 24h
-  const latestHighFever = [...db.fevers]
-    .sort((a, b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime())
-    .find((f) => hoursSince(f.dateTime) <= 24 && f.tempC >= 38.5);
-  if (latestHighFever) {
-    alerts.push({
-      id: `fever-${latestHighFever.id}`,
-      severity: 'danger',
-      title: fmt(t.alerts.highFeverTitle, { temp: latestHighFever.tempC.toFixed(1) }),
-      description: t.alerts.highFeverDesc,
-      actionLabel: t.alerts.logFever,
-      actionType: 'nav',
-      targetTab: 'health',
-      targetSubTab: 'fever',
-    });
+  // 2. High fever in last 24h (> 38.5)
+  if (prefs.fever) {
+    const latestHighFever = [...db.fevers]
+      .sort((a, b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime())
+      .find((f) => hoursSince(f.dateTime) <= 24 && f.tempC >= 38.5);
+    if (latestHighFever) {
+      alerts.push({
+        id: `fever-${latestHighFever.id}`,
+        severity: 'danger',
+        title: fmt(t.alerts.highFeverTitle, { temp: latestHighFever.tempC.toFixed(1) }),
+        description: t.alerts.highFeverDesc,
+        actionLabel: t.alerts.logFever,
+        actionType: 'nav',
+        targetTab: 'health',
+        targetSubTab: 'fever',
+      });
+    }
   }
 
   // 3. Medicines due / overdue
-  const now = Date.now();
-  db.medicines
-    .filter((m) => m.active)
-    .forEach((m) => {
-      if (m.nextDueAt) {
-        const diffMin = (new Date(m.nextDueAt).getTime() - now) / 60000;
-        if (diffMin <= 30) {
-          alerts.push({
-            id: `med-${m.id}`,
-            severity: diffMin < 0 ? 'danger' : 'warning',
-            title:
-              diffMin < 0
-                ? fmt(t.alerts.medOverdueTitle, { name: m.name })
-                : fmt(t.alerts.medSoonTitle, { name: m.name }),
-            description: fmt(t.alerts.medDesc, { dose: m.dose, h: m.intervalHours }),
-            actionLabel: t.alerts.medAndDoctor,
-            actionType: 'nav',
-            targetTab: 'health',
-            targetSubTab: 'doctor',
-          });
+  if (prefs.medicine) {
+    const now = Date.now();
+    db.medicines
+      .filter((m) => m.active)
+      .forEach((m) => {
+        if (m.nextDueAt) {
+          const diffMin = (new Date(m.nextDueAt).getTime() - now) / 60000;
+          if (diffMin <= 30) {
+            alerts.push({
+              id: `med-${m.id}`,
+              severity: diffMin < 0 ? 'danger' : 'warning',
+              title:
+                diffMin < 0
+                  ? fmt(t.alerts.medOverdueTitle, { name: m.name })
+                  : fmt(t.alerts.medSoonTitle, { name: m.name }),
+              description: fmt(t.alerts.medDesc, { dose: m.dose, h: m.intervalHours }),
+              actionLabel: t.alerts.medAndDoctor,
+              actionType: 'nav',
+              targetTab: 'health',
+              targetSubTab: 'doctor',
+            });
+          }
         }
-      }
-    });
+      });
+  }
 
   // 4. Vaccines overdue or within 3 days
-  db.vaccines
-    .filter((v) => !v.done)
-    .forEach((v) => {
-      const vt = translateVaccine(v, t);
-      const expected = getVaccineExpectedDate(db.baby.birthDate, v);
-      const diff = daysUntilDate(expected);
-      if (diff < 0) {
-        alerts.push({
-          id: `vac-overdue-${v.id}`,
-          severity: 'danger',
-          title: fmt(t.alerts.vacOverdueTitle, { stage: vt.stageLabel }),
-          description: `${vt.name} — ${formatDaysRemainingLocalized(diff, lang)}`,
-          actionLabel: t.alerts.vacSchedule,
-          actionType: 'nav',
-          targetTab: 'health',
-          targetSubTab: 'vaccines',
-        });
-      } else if (diff <= 3) {
-        alerts.push({
-          id: `vac-soon-${v.id}`,
-          severity: 'warning',
-          title: fmt(t.alerts.vacSoonTitle, { stage: vt.stageLabel }),
-          description: `${vt.name} — ${formatDaysRemainingLocalized(diff, lang)}`,
-          actionLabel: t.alerts.viewVaccine,
-          actionType: 'nav',
-          targetTab: 'health',
-          targetSubTab: 'vaccines',
-        });
-      }
-    });
+  if (prefs.vaccine) {
+    db.vaccines
+      .filter((v) => !v.done)
+      .forEach((v) => {
+        const vt = translateVaccine(v, t);
+        const expected = getVaccineExpectedDate(db.baby.birthDate, v);
+        const diff = daysUntilDate(expected);
+        if (diff < 0) {
+          alerts.push({
+            id: `vac-overdue-${v.id}`,
+            severity: 'danger',
+            title: fmt(t.alerts.vacOverdueTitle, { stage: vt.stageLabel }),
+            description: `${vt.name} — ${formatDaysRemainingLocalized(diff, lang)}`,
+            actionLabel: t.alerts.vacSchedule,
+            actionType: 'nav',
+            targetTab: 'health',
+            targetSubTab: 'vaccines',
+          });
+        } else if (diff <= 3) {
+          alerts.push({
+            id: `vac-soon-${v.id}`,
+            severity: 'warning',
+            title: fmt(t.alerts.vacSoonTitle, { stage: vt.stageLabel }),
+            description: `${vt.name} — ${formatDaysRemainingLocalized(diff, lang)}`,
+            actionLabel: t.alerts.viewVaccine,
+            actionType: 'nav',
+            targetTab: 'health',
+            targetSubTab: 'vaccines',
+          });
+        }
+      });
+  }
 
   // 5. > 3 hours without feeding
-  if (db.feeds.length > 0) {
+  if (prefs.feed && db.feeds.length > 0) {
     const latestFeed = [...db.feeds].sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())[0];
     const hFeed = hoursSince(latestFeed.time);
     if (hFeed >= 3) {
@@ -124,7 +139,7 @@ export function computeSmartAlerts(db: TifliDB, lang: AppLanguage = 'ar'): Smart
   }
 
   // 6. > 4 hours without diaper change
-  if (db.diapers.length > 0) {
+  if (prefs.diaper && db.diapers.length > 0) {
     const latestDiaper = [...db.diapers].sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())[0];
     const hDiaper = hoursSince(latestDiaper.time);
     if (hDiaper >= 4) {

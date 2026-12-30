@@ -5,151 +5,46 @@ export const SPEECH_RECOGNITION_LANGS: Record<AppLanguage, string> = {
   fr: 'fr-FR',
   en: 'en-US',
   es: 'es-ES',
-  tzm: 'fr-FR', // Best widely supported browser ASR fallback for Moroccan Tamazight speakers
+  tzm: 'ar-MA',
   nl: 'nl-NL',
   de: 'de-DE',
   it: 'it-IT',
 };
 
-const TTS_VOICE_CANDIDATES: Record<AppLanguage, string[]> = {
-  ar: ['ar-SA', 'ar-MA', 'ar-DZ', 'ar-TN', 'ar-EG', 'ar'],
-  fr: ['fr-FR', 'fr-MA', 'fr-CA', 'fr'],
-  en: ['en-US', 'en-GB', 'en'],
-  es: ['es-ES', 'es-MX', 'es'],
-  tzm: ['ar-SA', 'ar-MA', 'ar', 'fr-FR'],
-  nl: ['nl-NL', 'nl-BE', 'nl'],
-  de: ['de-DE', 'de-AT', 'de'],
-  it: ['it-IT', 'it'],
-};
-
-const TTS_EXACT_LANGS: Record<AppLanguage, string> = {
-  ar: 'ar-SA',
-  fr: 'fr-FR',
-  en: 'en-US',
-  es: 'es-ES',
-  tzm: 'ar-SA',
-  nl: 'nl-NL',
-  de: 'de-DE',
-  it: 'it-IT',
-};
-
-let cachedVoices: SpeechSynthesisVoice[] = [];
-let activeSpeechToken = 0;
-let currentUtteranceRef: SpeechSynthesisUtterance | null = null;
-let keepAliveTimer: number | null = null;
-
-function clearKeepAlive(): void {
-  if (keepAliveTimer !== null && typeof window !== 'undefined') {
-    window.clearInterval(keepAliveTimer);
-    keepAliveTimer = null;
-  }
-}
-
-export function loadVoices(): SpeechSynthesisVoice[] {
-  if (!isSpeechSynthesisSupported()) return [];
-  try {
-    const voices = window.speechSynthesis.getVoices();
-    if (voices.length > 0) {
-      cachedVoices = voices;
-    }
-    return cachedVoices;
-  } catch {
-    return cachedVoices;
-  }
-}
-
-// Preload voices immediately and whenever the browser finishes loading them
-if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-  loadVoices();
-  window.speechSynthesis.onvoiceschanged = () => {
-    loadVoices();
-  };
-}
-
-function waitForVoices(timeoutMs = 500): Promise<SpeechSynthesisVoice[]> {
-  const existing = loadVoices();
-  if (existing.length > 0 || !isSpeechSynthesisSupported()) {
-    return Promise.resolve(existing);
-  }
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      resolve(loadVoices());
-    };
-    const timer = window.setTimeout(finish, timeoutMs);
-    const prevHandler = window.speechSynthesis.onvoiceschanged;
-    window.speechSynthesis.onvoiceschanged = (ev) => {
-      if (typeof prevHandler === 'function') {
-        try {
-          prevHandler.call(window.speechSynthesis, ev);
-        } catch {
-          // ignore
-        }
-      }
-      window.clearTimeout(timer);
-      finish();
-    };
-  });
-}
-
-const LANG_KEYWORDS: Array<{ lang: AppLanguage; words: string[] }> = [
+const LANG_PATTERNS: Array<{ lang: AppLanguage; regex: RegExp }> = [
   {
     lang: 'fr',
-    words: [
-      'bonjour', 'salut', 'merci', 'bébé', 'bebe', 'biberon', 'combien', 'poids', 'taille',
-      'vaccin', 'médicament', 'medicament', 'couche', 'sommeil', 'dormi', 'fièvre', 'fievre',
-      'manger', 'est-ce', 'comment', 'pourquoi', 'aujourd', 'pris', 'donner', 'médecin',
-      'mon ', 'ma ', 'son ', 'sa ', 'aujourd\'hui', 'quel ', 'quelle ', 'quoi',
-    ],
+    regex:
+      /(?<![A-Za-zÀ-ÿ])(bonjour|bonsoir|salut|comment|est-ce que|est-ce|merci|bébé|bebe|biberon|combien|poids|taille|vaccin|médicament|medicament|couche|sommeil|dormir|dormi|fièvre|fievre|manger|pourquoi|aujourd|médecin|medecin|quel|quelle|quoi)(?![A-Za-zÀ-ÿ])/i,
   },
   {
     lang: 'es',
-    words: [
-      'hola', 'gracias', 'bebé', 'bebe', 'cuánto', 'cuanto', 'peso', 'altura', 'vacuna',
-      'medicina', 'pañal', 'sueño', 'dormido', 'fiebre', 'comer', 'médico', 'por qué',
-      'qué ', 'cómo ', 'hoy', 'tomó', 'toma', 'darle', 'niño', 'hija', 'hijo',
-    ],
+    regex:
+      /(?<![A-Za-zÀ-ÿ])(hola|como|cómo|gracias|bebé|bebe|cuánto|cuanto|peso|altura|vacuna|medicina|pañal|panal|sueño|sueno|dormir|dormido|fiebre|comer|médico|medico|por qué|porque|hoy)(?![A-Za-zÀ-ÿ])/i,
   },
   {
     lang: 'nl',
-    words: [
-      'hallo', 'bedankt', 'hoeveel', 'gewicht', 'lengte', 'vaccin', 'vaccinatie', 'medicijn',
-      'luier', 'slaap', 'geslapen', 'koorts', 'eten', 'dokter', 'arts', 'vandaag', 'waarom',
-      'wanneer', 'mijn ', 'voeding', 'heeft ', 'gekregen', 'gegeven',
-    ],
+    regex:
+      /(?<![A-Za-zÀ-ÿ])(hallo|bedankt|hoeveel|gewicht|lengte|vaccin|vaccinatie|medicijn|luier|slaap|geslapen|koorts|eten|dokter|arts|vandaag|waarom|wanneer|voeding)(?![A-Za-zÀ-ÿ])/i,
   },
   {
     lang: 'de',
-    words: [
-      'hallo', 'danke', 'wie viel', 'wieviel', 'gewicht', 'größe', 'impfung', 'medikament',
-      'medizin', 'windel', 'schlaf', 'geschlafen', 'fieber', 'essen', 'arzt', 'heute',
-      'warum', 'wann', 'mein ', 'meine ', 'getrunken', 'bekommen', 'soll ich', 'baby ',
-    ],
+    regex:
+      /(?<![A-Za-zÀ-ÿ])(hallo|danke|wie viel|wieviel|gewicht|größe|groesse|impfung|medikament|medizin|windel|schlaf|geschlafen|fieber|essen|arzt|heute|warum|wann)(?![A-Za-zÀ-ÿ])/i,
   },
   {
     lang: 'it',
-    words: [
-      'ciao', 'grazie', 'quanto', 'peso', 'altezza', 'vaccino', 'medicina', 'medicinale',
-      'pannolino', 'sonno', 'dormito', 'febbre', 'mangiare', 'medico', 'oggi', 'perché',
-      'quando', 'mio ', 'mia ', 'poppata', 'preso', 'dargli', 'bambino', 'neonato',
-    ],
+    regex:
+      /(?<![A-Za-zÀ-ÿ])(ciao|grazie|quanto|peso|altezza|vaccino|medicina|medicinale|pannolino|sonno|dormito|febbre|mangiare|medico|oggi|perché|perche|quando|poppata)(?![A-Za-zÀ-ÿ])/i,
   },
   {
     lang: 'en',
-    words: [
-      'hello', 'hi ', 'thanks', 'how much', 'how many', 'weight', 'height', 'vaccine',
-      'medicine', 'diaper', 'sleep', 'slept', 'fever', 'eat', 'food', 'doctor', 'today',
-      'why', 'when', 'what should', 'did baby', 'my baby', 'feeding', 'bottle', 'normal',
-    ],
+    regex:
+      /(?<![A-Za-zÀ-ÿ])(what|how|is|hello|hi|hey|thanks|thank you|weight|height|vaccine|medicine|diaper|sleep|slept|fever|eat|food|doctor|today|why|when|feeding|bottle|normal)(?![A-Za-zÀ-ÿ])/i,
   },
   {
     lang: 'tzm',
-    words: [
-      'azul', 'tanmirt', 'mchhal', 'manect', 'adttas', 'amellal', 'imensi', 'atbib',
-      'tawla', 'asafar', 'tagzzayt', 'tasaytt', 'ids',
-    ],
+    regex: /(?<![A-Za-zÀ-ÿ])(azul|tanmirt|mchhal|manect|adttas|amellal|imensi|atbib|tawla|asafar|tagzzayt|tasaytt|ids)(?![A-Za-zÀ-ÿ])/i,
   },
 ];
 
@@ -157,39 +52,29 @@ export function detectLanguageFromText(text: string, fallback: AppLanguage = 'ar
   const raw = text.trim();
   if (!raw) return fallback;
 
+  // STRICT RULE 1: Any Arabic letter -> Moroccan Darija ONLY
+  if (/[\u0600-\u06FF]/.test(raw)) {
+    return 'ar';
+  }
+
   // Tifinagh script -> Tamazight
   if (/[\u2D30-\u2D7F]/.test(raw)) {
     return 'tzm';
   }
 
-  // Arabic script -> Darija / Arabic
-  if (/[\u0600-\u06FF]/.test(raw)) {
-    return 'ar';
-  }
-
-  const lower = ` ${raw.toLowerCase()} `;
   // Strong French diacritic/contraction signal
+  const lower = raw.toLowerCase();
   if (/[œçàâêîôûèéëïü]/.test(lower) && (lower.includes("d'") || lower.includes("l'") || lower.includes("qu'"))) {
     return 'fr';
   }
 
-  let bestLang: AppLanguage = fallback;
-  let bestScore = 0;
-
-  for (const entry of LANG_KEYWORDS) {
-    let score = 0;
-    for (const word of entry.words) {
-      if (lower.includes(word)) {
-        score += word.length >= 6 ? 2 : 1;
-      }
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      bestLang = entry.lang;
+  for (const entry of LANG_PATTERNS) {
+    if (entry.regex.test(lower)) {
+      return entry.lang;
     }
   }
 
-  return bestScore > 0 ? bestLang : fallback;
+  return fallback;
 }
 
 const DARIJA_NUM_0_20: Record<number, string> = {
@@ -216,44 +101,42 @@ const DARIJA_NUM_0_20: Record<number, string> = {
   20: 'عشرين',
 };
 
-function convertArabicTextForSpeech(text: string): string {
+export function numberToDarijaWord(n: number): string {
+  if (Object.prototype.hasOwnProperty.call(DARIJA_NUM_0_20, n)) {
+    return DARIJA_NUM_0_20[n];
+  }
+  return String(n);
+}
+
+function normalizeArabicForHumanSpeech(text: string): string {
   let out = text;
 
-  // Handle common vaccine pattern smoothly:
-  // "التلقيح الجاي: 9 أشهر - تلقيح 9 شهور (RR1) - باقي 18 يوم"
-  // -> "التلقيح الجاي هو تلقيح تسع شهور، باقي ليه تمنطاشر يوم"
-  out = out.replace(
-    /التلقيح\s+الجاي\s*[:：]\s*\d+\s*(?:أشهر|شهور|شهر)\s*[-–—]\s*(تلقيح\s+\d+\s*(?:أشهر|شهور|شهر))[^-–—]*[-–—]\s*باقي\s+(\d+)\s*يوم/gi,
-    'التلقيح الجاي هو $1، باقي ليه $2 يوم'
-  );
+  // Strip parenthetical codes like (RR1), (RR2), (BCG), (DTC), (HBV)
+  out = out.replace(/\([A-Za-z0-9\s/+_-]{1,20}\)/g, ' ');
+  // Remove standalone parentheses characters while keeping their inner text
+  out = out.replace(/[()（）]/g, ' ');
 
-  // Strip parenthetical Latin/medical codes like (RR1), (RR2), (BCG), (DTC), (HBV)
-  out = out.replace(/\([A-Za-z0-9\s/+_-]{1,16}\)/g, ' ');
-
-  // Remove standalone medical abbreviations that confuse Arabic TTS
+  // Remove standalone medical abbreviations that break natural reading
   out = out.replace(/(?<![A-Za-zÀ-ÿ])(?:RR1|RR2|BCG|DTC|HBV|VPI|Hib|Rota|Pneumo)(?![A-Za-zÀ-ÿ])/gi, ' ');
 
-  // Convert fraction like "2/8" into spoken Darija "2 من 8"
+  // Convert fraction "2/8" -> "2 من 8"
   out = out.replace(/(\d+)\s*\/\s*(\d+)/g, '$1 من $2');
 
-  // Convert standalone 150مل -> 150 مليلتر and units to smooth Arabic words
+  // Smooth units
   out = out.replace(/(\d+)\s*مل/g, '$1 مليلتر');
   out = out.replace(/(\d+)\s*كلغ/g, '$1 كيلو');
   out = out.replace(/(\d+)\s*سم/g, '$1 سنتيم');
 
-  // Convert integers 0..20 (when not decimals like 8.7) to natural spoken Darija words
-  out = out.replace(/(?<![.\d])(\d{1,2})(?![.\d])/g, (match, numStr: string) => {
-    const n = Number(numStr);
-    if (Object.prototype.hasOwnProperty.call(DARIJA_NUM_0_20, n)) {
-      return DARIJA_NUM_0_20[n];
-    }
-    return match;
-  });
-
-  // Replace decimal point with "فاصلة" for natural reading of weights like 8.7 -> 8 فاصلة 7
+  // Replace decimal point with "فاصلة"
   out = out.replace(/(\d+)\.(\d+)/g, '$1 فاصلة $2');
 
-  // Replace markdown/structural separators with smooth pauses
+  // Convert standalone integers 0..20 to natural Darija words
+  out = out.replace(/(?<![.\d])(\d{1,2})(?![.\d])/g, (match, numStr: string) => {
+    const n = Number(numStr);
+    return Object.prototype.hasOwnProperty.call(DARIJA_NUM_0_20, n) ? DARIJA_NUM_0_20[n] : match;
+  });
+
+  // Replace structural separators with gentle pauses
   out = out
     .replace(/\s*[-–—|·•]+\s*/g, '، ')
     .replace(/\s*[:：]\s*/g, '، ');
@@ -261,18 +144,18 @@ function convertArabicTextForSpeech(text: string): string {
   return out;
 }
 
-export function stripEmojisForSpeech(text: string, lang: AppLanguage = 'ar'): string {
+export function cleanTextForSpeech(text: string, lang: AppLanguage = 'ar'): string {
   let clean = text
-    // Strip all emojis, pictographs, variation selectors, keycaps
+    // Strip all emojis, pictographs, variation selectors
     .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, ' ')
-    // Strip markdown stars, hashes, underscores, backticks, brackets
+    // Strip markdown symbols (*, #, _, `, ~, <, >, [, ])
     .replace(/[*#_`~<>[\]]+/g, ' ');
 
   if (lang === 'ar' || /[\u0600-\u06FF]/.test(clean)) {
-    clean = convertArabicTextForSpeech(clean);
+    clean = normalizeArabicForHumanSpeech(clean);
   } else {
-    // For non-Arabic speech, still strip codes like (RR1) and clean dashes
-    clean = clean.replace(/\([A-Z]{2,}[0-9]*\)/g, ' ');
+    // Keep full text for non-Arabic languages; remove (RR1)-style codes & bare parens
+    clean = clean.replace(/\([A-Z]{2,}[0-9]*\)/g, ' ').replace(/[()]/g, ' ');
   }
 
   return clean
@@ -283,69 +166,22 @@ export function stripEmojisForSpeech(text: string, lang: AppLanguage = 'ar'): st
     .trim();
 }
 
-function splitIntoSpeechChunks(text: string, maxLen = 140): string[] {
-  const normalized = text.trim();
-  if (!normalized) return [];
-  if (normalized.length <= maxLen) return [normalized];
-
-  // Split by sentence/clause boundaries first
-  const parts = normalized.split(/(?<=[.!؟?،,])\s+/).filter(Boolean);
-  const chunks: string[] = [];
-  let current = '';
-
-  for (const part of parts) {
-    if (!current) {
-      current = part;
-    } else if (current.length + 1 + part.length <= maxLen) {
-      current = `${current} ${part}`;
-    } else {
-      chunks.push(current);
-      current = part;
-    }
-  }
-  if (current) chunks.push(current);
-
-  // If any single chunk is still too long, split safely on spaces
-  const finalChunks: string[] = [];
-  for (const chunk of chunks) {
-    if (chunk.length <= maxLen) {
-      finalChunks.push(chunk);
-      continue;
-    }
-    const words = chunk.split(/\s+/);
-    let buf = '';
-    for (const word of words) {
-      if (!buf) {
-        buf = word;
-      } else if (buf.length + 1 + word.length <= maxLen) {
-        buf = `${buf} ${word}`;
-      } else {
-        finalChunks.push(buf);
-        buf = word;
-      }
-    }
-    if (buf) finalChunks.push(buf);
-  }
-
-  return finalChunks;
+export function isHumanAudioSupported(): boolean {
+  return typeof window !== 'undefined' && typeof Audio !== 'undefined';
 }
 
-export function isSpeechSynthesisSupported(): boolean {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
-}
-
-interface SpeechRecognitionAlternativeLike {
+export interface SpeechRecognitionAlternativeLike {
   transcript: string;
   confidence: number;
 }
 
-interface SpeechRecognitionResultLike {
+export interface SpeechRecognitionResultLike {
   isFinal: boolean;
   length: number;
   [index: number]: SpeechRecognitionAlternativeLike;
 }
 
-interface SpeechRecognitionEventLike {
+export interface SpeechRecognitionEventLike {
   resultIndex: number;
   results: {
     length: number;
@@ -353,7 +189,7 @@ interface SpeechRecognitionEventLike {
   };
 }
 
-interface SpeechRecognitionErrorEventLike {
+export interface SpeechRecognitionErrorEventLike {
   error: string;
 }
 
@@ -380,199 +216,189 @@ export function getSpeechRecognitionCtor(): SpeechRecognitionConstructor | null 
   return win.SpeechRecognition || win.webkitSpeechRecognition || null;
 }
 
-export function findArabicVoice(voices?: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  const list = voices && voices.length > 0 ? voices : loadVoices();
-  if (!list.length) return null;
+// Active human audio playback state (NO browser speechSynthesis anywhere)
+let activeAudioToken = 0;
+let activeAudio: HTMLAudioElement | null = null;
+let activeObjectUrl: string | null = null;
+let activeAbortController: AbortController | null = null;
 
-  return (
-    list.find((v) => v.lang.startsWith('ar')) ||
-    list.find((v) => v.lang === 'ar-SA') ||
-    list.find((v) => v.lang === 'ar-MA') ||
-    list.find((v) => v.name.includes('Arabic')) ||
-    list.find((v) => v.name.includes('Majed')) ||
-    list.find((v) => v.name.includes('Naay')) ||
-    null
-  );
-}
-
-function pickBestVoice(lang: AppLanguage, voices?: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  const list = voices && voices.length > 0 ? voices : loadVoices();
-  if (!list.length) return null;
-
-  if (lang === 'ar' || lang === 'tzm') {
-    return findArabicVoice(list);
-  }
-
-  const candidates = TTS_VOICE_CANDIDATES[lang] || TTS_VOICE_CANDIDATES.en;
-  for (const tag of candidates) {
-    const exact = list.find((v) => v.lang.toLowerCase() === tag.toLowerCase());
-    if (exact) return exact;
-  }
-  for (const tag of candidates) {
-    const prefix = tag.split('-')[0].toLowerCase();
-    const partial = list.find((v) => v.lang.toLowerCase().startsWith(prefix));
-    if (partial) return partial;
-  }
-  return null;
-}
-
-export function resolveSpeechLang(text: string, preferredLang: AppLanguage): AppLanguage {
-  // STRICT RULE: Any text containing Arabic script MUST use Arabic (ar-SA), NEVER fr-FR or en-US
-  if (/[\u0600-\u06FF]/.test(text)) {
-    return 'ar';
-  }
-  if (preferredLang === 'fr') return 'fr';
-  if (preferredLang === 'en') return 'en';
-  if (preferredLang === 'ar') return 'ar';
-  return detectLanguageFromText(text, preferredLang);
-}
-
-export function stopSpeaking(): void {
-  activeSpeechToken += 1;
-  clearKeepAlive();
-  currentUtteranceRef = null;
-  if (!isSpeechSynthesisSupported()) return;
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // ignore browser quirks
-  }
-}
-
-export function speakText(
-  text: string,
-  lang: AppLanguage,
-  callbacks?: {
-    onStart?: () => void;
-    onEnd?: () => void;
-  }
-): boolean {
-  if (!isSpeechSynthesisSupported()) {
-    callbacks?.onEnd?.();
-    return false;
-  }
-
-  const effectiveLang = resolveSpeechLang(text, lang);
-  const clean = stripEmojisForSpeech(text, effectiveLang);
-  if (!clean) {
-    callbacks?.onEnd?.();
-    return false;
-  }
-
-  // Cancel any old speech before starting
-  stopSpeaking();
-  const token = activeSpeechToken;
-
-  const startSpeaking = (voices: SpeechSynthesisVoice[]) => {
-    if (token !== activeSpeechToken) return;
-
-    const chunks = splitIntoSpeechChunks(clean, 140);
-    if (chunks.length === 0) {
-      callbacks?.onEnd?.();
-      return;
-    }
-
-    const isArabic = effectiveLang === 'ar' || effectiveLang === 'tzm';
-    const selectedVoice = isArabic
-      ? findArabicVoice(voices)
-      : pickBestVoice(effectiveLang, voices);
-    const targetLangTag = isArabic
-      ? 'ar-SA' // NEVER fr-FR, NEVER en-US
-      : (TTS_EXACT_LANGS[effectiveLang] || 'en-US');
-
-    let index = 0;
-    let startedNotified = false;
-
-    const finishAll = () => {
-      if (token !== activeSpeechToken) return;
-      clearKeepAlive();
-      currentUtteranceRef = null;
-      callbacks?.onEnd?.();
-    };
-
-    const speakNext = () => {
-      if (token !== activeSpeechToken) return;
-      if (index >= chunks.length) {
-        finishAll();
-        return;
-      }
-
-      const chunkText = chunks[index];
-      index += 1;
-
-      const utterance = new SpeechSynthesisUtterance(chunkText);
-      utterance.lang = targetLangTag;
-      if (selectedVoice) {
-        utterance.voice = selectedVoice;
-      }
-      utterance.rate = isArabic ? 0.9 : 1.0;
-      utterance.pitch = 1.0;
-      utterance.volume = 1.0;
-
-      // Retain strong reference so Chromium doesn't GC mid-utterance
-      currentUtteranceRef = utterance;
-
-      utterance.onstart = () => {
-        if (token !== activeSpeechToken) return;
-        if (!startedNotified) {
-          startedNotified = true;
-          callbacks?.onStart?.();
-        }
-      };
-
-      utterance.onend = () => {
-        if (token !== activeSpeechToken) return;
-        speakNext();
-      };
-
-      utterance.onerror = () => {
-        if (token !== activeSpeechToken) return;
-        // Try continuing with next chunk unless cancelled
-        if (index < chunks.length) {
-          speakNext();
-        } else {
-          finishAll();
-        }
-      };
-
-      try {
-        window.speechSynthesis.speak(utterance);
-      } catch {
-        finishAll();
-      }
-    };
-
-    // Chrome workaround: keep speechSynthesis alive on longer answers so it never cuts off
-    clearKeepAlive();
-    keepAliveTimer = window.setInterval(() => {
-      if (token !== activeSpeechToken) {
-        clearKeepAlive();
-        return;
-      }
-      try {
-        if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
-          window.speechSynthesis.pause();
-          window.speechSynthesis.resume();
-        }
-      } catch {
-        // ignore browser quirks
-      }
-    }, 10000);
-
+function releaseActiveAudio(): void {
+  if (activeAbortController) {
     try {
-      window.speechSynthesis.cancel();
+      activeAbortController.abort();
     } catch {
       // ignore
     }
-    speakNext();
-  };
+    activeAbortController = null;
+  }
+  if (activeAudio) {
+    try {
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
+      activeAudio.onended = null;
+      activeAudio.onerror = null;
+    } catch {
+      // ignore
+    }
+    activeAudio = null;
+  }
+  if (activeObjectUrl) {
+    try {
+      URL.revokeObjectURL(activeObjectUrl);
+    } catch {
+      // ignore
+    }
+    activeObjectUrl = null;
+  }
+}
 
-  const immediateVoices = loadVoices();
-  if (immediateVoices.length > 0) {
-    startSpeaking(immediateVoices);
-  } else {
-    void waitForVoices(600).then((loaded) => startSpeaking(loaded));
+export function stopSpeaking(): void {
+  activeAudioToken += 1;
+  releaseActiveAudio();
+}
+
+export type TtsProviderName = 'elevenlabs' | 'google_wavenet' | 'gemini_tts' | null;
+
+export interface TtsStatus {
+  hasElevenLabs: boolean;
+  hasGoogleTts: boolean;
+  hasGeminiTts: boolean;
+  activeProvider: TtsProviderName;
+}
+
+export async function fetchTtsStatus(): Promise<TtsStatus> {
+  try {
+    const res = await fetch('/api/tts/status');
+    if (!res.ok) {
+      return { hasElevenLabs: false, hasGoogleTts: false, hasGeminiTts: false, activeProvider: null };
+    }
+    const data = (await res.json()) as {
+      hasElevenLabs?: boolean;
+      hasGoogleTts?: boolean;
+      hasGeminiTts?: boolean;
+      activeProvider?: string;
+    };
+    const activeProvider: TtsProviderName =
+      data.activeProvider === 'elevenlabs' ||
+      data.activeProvider === 'google_wavenet' ||
+      data.activeProvider === 'gemini_tts'
+        ? data.activeProvider
+        : null;
+    return {
+      hasElevenLabs: Boolean(data.hasElevenLabs),
+      hasGoogleTts: Boolean(data.hasGoogleTts),
+      hasGeminiTts: Boolean(data.hasGeminiTts),
+      activeProvider,
+    };
+  } catch {
+    return { hasElevenLabs: false, hasGoogleTts: false, hasGeminiTts: false, activeProvider: null };
+  }
+}
+
+function base64ToBlob(base64: string, mimeType: string): Blob {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mimeType });
+}
+
+export async function speakHuman(
+  text: string,
+  lang: AppLanguage,
+  callbacks?: {
+    onStart?: (provider: TtsProviderName) => void;
+    onEnd?: () => void;
+    onError?: (reason: 'unavailable' | 'autoplay' | 'network') => void;
+  }
+): Promise<boolean> {
+  if (!isHumanAudioSupported()) {
+    callbacks?.onError?.('unavailable');
+    callbacks?.onEnd?.();
+    return false;
   }
 
-  return true;
+  // Strictly lock voice language to the reply text itself (Arabic -> Arabic voice, French -> French voice)
+  const effectiveLang: AppLanguage = /[\u0600-\u06FF]/.test(text)
+    ? 'ar'
+    : detectLanguageFromText(text, lang);
+  const cleanedText = cleanTextForSpeech(text, effectiveLang);
+  if (!cleanedText) {
+    callbacks?.onEnd?.();
+    return false;
+  }
+
+  stopSpeaking();
+  const token = activeAudioToken;
+  const controller = new AbortController();
+  activeAbortController = controller;
+
+  try {
+    const res = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: cleanedText, lang: effectiveLang }),
+      signal: controller.signal,
+    });
+
+    if (token !== activeAudioToken) return false;
+
+    if (!res.ok) {
+      releaseActiveAudio();
+      callbacks?.onError?.('unavailable');
+      callbacks?.onEnd?.();
+      return false;
+    }
+
+    const payload = (await res.json()) as {
+      audioBase64?: string;
+      mimeType?: string;
+      provider?: TtsProviderName;
+    };
+
+    if (token !== activeAudioToken) return false;
+
+    if (!payload.audioBase64) {
+      releaseActiveAudio();
+      callbacks?.onError?.('unavailable');
+      callbacks?.onEnd?.();
+      return false;
+    }
+
+    const blob = base64ToBlob(payload.audioBase64, payload.mimeType || 'audio/mpeg');
+    const objectUrl = URL.createObjectURL(blob);
+    const audio = new Audio(objectUrl);
+    activeObjectUrl = objectUrl;
+    activeAudio = audio;
+    activeAbortController = null;
+
+    audio.onended = () => {
+      if (token !== activeAudioToken) return;
+      releaseActiveAudio();
+      callbacks?.onEnd?.();
+    };
+    audio.onerror = () => {
+      if (token !== activeAudioToken) return;
+      releaseActiveAudio();
+      callbacks?.onError?.('unavailable');
+      callbacks?.onEnd?.();
+    };
+
+    callbacks?.onStart?.(payload.provider ?? null);
+    await audio.play();
+    return true;
+  } catch (err) {
+    if (token !== activeAudioToken) return false;
+    releaseActiveAudio();
+    if (err instanceof DOMException && err.name === 'NotAllowedError') {
+      callbacks?.onError?.('autoplay');
+    } else if (err instanceof DOMException && err.name === 'AbortError') {
+      // cancelled intentionally
+    } else {
+      callbacks?.onError?.('network');
+    }
+    callbacks?.onEnd?.();
+    return false;
+  }
 }

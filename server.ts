@@ -54,15 +54,15 @@ interface CitationSource {
 
 function detectServerLang(text: string, fallback: string): string {
   const raw = text.trim();
-  if (/[\u2D30-\u2D7F]/.test(raw)) return 'tzm';
   if (/[\u0600-\u06FF]/.test(raw)) return 'ar';
+  if (/[\u2D30-\u2D7F]/.test(raw)) return 'tzm';
   const lower = ` ${raw.toLowerCase()} `;
-  if (/\b(bonjour|merci|bébé|bebe|combien|poids|vaccin|médicament|fièvre|manger|dormi|couche)\b/.test(lower)) return 'fr';
-  if (/\b(hola|gracias|cuánto|cuanto|peso|vacuna|medicina|fiebre|comer|pañal|sueño)\b/.test(lower)) return 'es';
-  if (/\b(hallo|bedankt|hoeveel|gewicht|vaccinatie|medicijn|luier|koorts|slaap|eten)\b/.test(lower)) return 'nl';
-  if (/\b(wie viel|impfung|medikament|windel|fieber|schlaf|arzt|essen|hallo|danke)\b/.test(lower)) return 'de';
-  if (/\b(ciao|grazie|quanto|vaccino|pannolino|febbre|sonno|mangiare|medico)\b/.test(lower)) return 'it';
-  if (/\b(hello|how much|how many|weight|vaccine|medicine|diaper|fever|sleep|eat|doctor)\b/.test(lower)) return 'en';
+  if (/(?<![A-Za-zÀ-ÿ])(bonjour|salut|comment|est-ce que|est-ce|merci|bébé|bebe|combien|poids|vaccin|médicament|medicament|fièvre|fievre|manger|dormi|dormir|couche|biberon|quel|quelle|pourquoi)(?![A-Za-zÀ-ÿ])/.test(lower)) return 'fr';
+  if (/(?<![A-Za-zÀ-ÿ])(hola|como|cómo|gracias|cuánto|cuanto|peso|vacuna|medicina|fiebre|comer|pañal|panal|sueño|sueno|dormir)(?![A-Za-zÀ-ÿ])/.test(lower)) return 'es';
+  if (/(?<![A-Za-zÀ-ÿ])(hallo|bedankt|hoeveel|gewicht|vaccinatie|medicijn|luier|koorts|slaap|eten)(?![A-Za-zÀ-ÿ])/.test(lower)) return 'nl';
+  if (/(?<![A-Za-zÀ-ÿ])(wie viel|impfung|medikament|windel|fieber|schlaf|arzt|essen|hallo|danke)(?![A-Za-zÀ-ÿ])/.test(lower)) return 'de';
+  if (/(?<![A-Za-zÀ-ÿ])(ciao|grazie|quanto|vaccino|pannolino|febbre|sonno|mangiare|medico)(?![A-Za-zÀ-ÿ])/.test(lower)) return 'it';
+  if (/(?<![A-Za-zÀ-ÿ])(what|how|is|hello|hi|thanks|how much|how many|weight|vaccine|medicine|diaper|fever|sleep|eat|doctor)(?![A-Za-zÀ-ÿ])/.test(lower)) return 'en';
   return fallback;
 }
 
@@ -135,8 +135,19 @@ function sanitizeBabyData(raw: unknown): Record<string, string> {
   return clean;
 }
 
-const DARIJA_STRICT_RULE =
-  'RULE ABSOLUE: Réponds UNIQUEMENT en Darija marocaine. INTERDIT de mettre un seul mot en français ou en anglais. Même le mot Médicament, dis دوا. Même le mot Vitamine, dis فيتامين. 100% Darija.';
+function buildAbsoluteLanguageRule(userLang: string): string {
+  const label =
+    userLang === 'ar'
+      ? 'Arabic Moroccan Darija (الدارجة المغربية)'
+      : LANG_NAMES[userLang] || 'Arabic Moroccan Darija (الدارجة المغربية)';
+  return [
+    `IGNORE browser language. ONLY use user's question language.`,
+    `ABSOLUTE RULE: Answer ONLY in ${label}. ZERO words in any other language.`,
+    userLang === 'ar'
+      ? `The user asked in Arabic/Darija, so reply 100% in Arabic/Darija even if Chrome or the system is in French. DO NOT use French words like médicament, vaccin, biberon, température. Use ONLY: دوا، تلقيح، رضعة، حرارة. If you use ONE French word, the answer is WRONG.`
+      : `The user asked in ${label}, so reply 100% in ${label} with zero Arabic or other-language words.`,
+  ].join(' ');
+}
 
 const DARIJA_REPLACEMENTS: Array<[RegExp, string]> = [
   [/(?<![A-Za-zÀ-ÿ])pas\s+encore\s+donn[ée]e?s?(?![A-Za-zÀ-ÿ])/gi, 'باقي ما تعطاش'],
@@ -175,6 +186,7 @@ const DARIJA_REPLACEMENTS: Array<[RegExp, string]> = [
   [/(?<![A-Za-zÀ-ÿ])taille(?![A-Za-zÀ-ÿ])/gi, 'طول'],
   [/(?<![A-Za-zÀ-ÿ])height(?![A-Za-zÀ-ÿ])/gi, 'طول'],
   [/(?<![A-Za-zÀ-ÿ])sommeil(?![A-Za-zÀ-ÿ])/gi, 'نعاس'],
+  [/(?<![A-Za-zÀ-ÿ])dormir(?![A-Za-zÀ-ÿ])/gi, 'نعاس'],
   [/(?<![A-Za-zÀ-ÿ])dormi(?![A-Za-zÀ-ÿ])/gi, 'نعس'],
   [/(?<![A-Za-zÀ-ÿ])sleep(?![A-Za-zÀ-ÿ])/gi, 'نعاس'],
   [/(?<![A-Za-zÀ-ÿ])couches?(?![A-Za-zÀ-ÿ])/gi, 'حفاظة'],
@@ -189,11 +201,13 @@ const DARIJA_REPLACEMENTS: Array<[RegExp, string]> = [
   [/(?<![A-Za-zÀ-ÿ])urgences?(?![A-Za-zÀ-ÿ])/gi, 'مستعجل'],
   [/(?<![A-Za-zÀ-ÿ])urgent(?![A-Za-zÀ-ÿ])/gi, 'مستعجل'],
   [/(?<![A-Za-zÀ-ÿ])emergency(?![A-Za-zÀ-ÿ])/gi, 'مستعجل'],
+  [/(?<![A-Za-zÀ-ÿ])manger(?![A-Za-zÀ-ÿ])/gi, 'ماكلة'],
   [/(?<![A-Za-zÀ-ÿ])repas(?![A-Za-zÀ-ÿ])/gi, 'ماكلة'],
   [/(?<![A-Za-zÀ-ÿ])meals?(?![A-Za-zÀ-ÿ])/gi, 'وجبات'],
   [/(?<![A-Za-zÀ-ÿ])pur[ée]es?(?![A-Za-zÀ-ÿ])/gi, 'بوري'],
   [/(?<![A-Za-zÀ-ÿ])allergies?(?![A-Za-zÀ-ÿ])/gi, 'حساسية'],
   [/(?<![A-Za-zÀ-ÿ])allergy(?![A-Za-zÀ-ÿ])/gi, 'حساسية'],
+  [/(?<![A-Za-zÀ-ÿ])dans(?![A-Za-zÀ-ÿ])/gi, 'من بعد'],
   [/(?<![A-Za-zÀ-ÿ])mois(?![A-Za-zÀ-ÿ])/gi, 'شهور'],
   [/(?<![A-Za-zÀ-ÿ])months?(?![A-Za-zÀ-ÿ])/gi, 'شهور'],
   [/(?<![A-Za-zÀ-ÿ])jours?(?![A-Za-zÀ-ÿ])/gi, 'أيام'],
@@ -204,6 +218,7 @@ const DARIJA_REPLACEMENTS: Array<[RegExp, string]> = [
   [/(?<![A-Za-zÀ-ÿ])semaines?(?![A-Za-zÀ-ÿ])/gi, 'أسابيع'],
   [/(?<![A-Za-zÀ-ÿ])weeks?(?![A-Za-zÀ-ÿ])/gi, 'أسابيع'],
   [/(?<![A-Za-zÀ-ÿ])b[ée]b[ée]s?(?![A-Za-zÀ-ÿ])/gi, 'طفل'],
+  [/(?<![A-Za-zÀ-ÿ])enfants?(?![A-Za-zÀ-ÿ])/gi, 'طفل'],
   [/(?<![A-Za-zÀ-ÿ])baby(?![A-Za-zÀ-ÿ])/gi, 'طفل'],
   [/(\d)\s*ml(?![A-Za-zÀ-ÿ])/gi, '$1مل'],
   [/(?<![A-Za-zÀ-ÿ])ml(?![A-Za-zÀ-ÿ])/gi, 'مل'],
@@ -235,11 +250,13 @@ function sanitizeHistory(raw: unknown, detectedLang: string): HistoryTurn[] {
     const text = sanitizeText(entry.text, 600);
     if (!role || !text) continue;
 
-    // Prevent mismatched-language history (e.g. old French assistant turns) from leaking into Darija replies
+    // Prevent mismatched-language history from leaking into replies
     if (detectedLang === 'ar') {
       const hasArabic = /[\u0600-\u06FF]/.test(text);
-      const hasMixedFrench = /\b(médicament|medicament|pas encore|donné|biberon|vaccin|poids|sommeil|couche)\b/i.test(text);
+      const hasMixedFrench = /(?<![A-Za-zÀ-ÿ])(médicament|medicament|pas encore|donné|biberon|vaccin|poids|sommeil|couche)(?![A-Za-zÀ-ÿ])/i.test(text);
       if (!hasArabic || hasMixedFrench) continue;
+    } else if (/[\u0600-\u06FF]/.test(text)) {
+      continue;
     }
 
     turns.push({ role, text });
@@ -250,12 +267,15 @@ function sanitizeHistory(raw: unknown, detectedLang: string): HistoryTurn[] {
 function buildSystemInstruction(userLang: string, babyData: Record<string, string>): string {
   const langName = LANG_NAMES[userLang] || LANG_NAMES.ar;
   const urgentPhrase = URGENT_PHRASES[userLang] || URGENT_PHRASES.ar;
+  const absoluteRule = buildAbsoluteLanguageRule(userLang);
 
   const lines = [
-    ...(userLang === 'ar' ? [DARIJA_STRICT_RULE] : []),
+    absoluteRule,
     `You are a warm, practical pediatric parenting helper inside the Tifli family baby tracker app.`,
-    `IMPORTANT: You MUST answer in EXACTLY the same language as the user's question. If user writes in Arabic/Darija, answer ONLY in Arabic/Darija. Never change language. Target language for this reply: ${langName}.`,
-    `Keep answers concise, clear, calm, and easy to listen to aloud (2 to 4 short sentences max, plain text only, NO markdown bullets, NO asterisks, NO code blocks).`,
+    `Target language for this reply (based ONLY on the user's question): ${langName}.`,
+    `Even if web search results, HTTP headers, or the user's computer/browser locale are in French or another language, IGNORE their language and write 100% in ${langName}.`,
+    `Always write complete, natural, full sentences (NEVER reply with bare numbers like "9 - 18"). Plain text only, NO markdown bullets, NO asterisks, NO code blocks, NO parenthetical codes like (RR1).`,
+    `Keep answers concise and clear (2 to 4 short sentences max) and read the full details smoothly.`,
     `Use the child's real live data from Tifli/Firebase below whenever relevant instead of guessing:`,
     JSON.stringify(babyData),
     `Medical safety rules (CRITICAL):`,
@@ -263,7 +283,7 @@ function buildSystemInstruction(userLang: string, babyData: Record<string, strin
     `- If the question mentions any serious or urgent symptom (high fever >= 39°C, any fever in a baby under 3 months, difficulty breathing, blue lips, seizures, extreme lethargy/unresponsiveness, blood in stool/vomit, severe dehydration, stiff neck, severe allergic swelling), start your response immediately with a clear urgent warning telling the parent to see a doctor right now (for example: "${urgentPhrase}") and advise emergency care.`,
     `- For general parenting, feeding, or nutrition questions not in the child's data, give practical age-appropriate guidance tailored to the child's age (${babyData.age || 'infant'}).`,
     `- Never claim you logged or modified any data in the app.`,
-    ...(userLang === 'ar' ? [DARIJA_STRICT_RULE] : []),
+    absoluteRule,
   ];
 
   return lines.join('\n');
@@ -426,10 +446,8 @@ async function startServer() {
             .join('\n')}\n\n`
         : '';
 
-    const fullInput =
-      detectedLang === 'ar'
-        ? `${DARIJA_STRICT_RULE}\n\n${historyText}Question: ${question}\n\n${DARIJA_STRICT_RULE}`
-        : `${historyText}Question: ${question}`;
+    const absoluteRule = buildAbsoluteLanguageRule(detectedLang);
+    const fullInput = `${absoluteRule}\n\n${historyText}Question: ${question}\n\n${absoluteRule}`;
 
     try {
       const { answer: rawAnswer, sources } = await callGeminiWithRetry(ai, fullInput, systemInstruction);
@@ -444,6 +462,205 @@ async function startServer() {
         message: rawMessage,
       });
     }
+  });
+
+  // Human TTS provider status (booleans only, never exposes keys)
+  app.get('/api/tts/status', (_req: Request, res: Response) => {
+    const hasElevenLabs = Boolean(process.env.ELEVENLABS_API_KEY && process.env.ELEVENLABS_API_KEY.trim());
+    const hasGoogleTts = Boolean(process.env.GOOGLE_TTS_API_KEY && process.env.GOOGLE_TTS_API_KEY.trim());
+    const hasGeminiTts = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY');
+    const activeProvider = hasElevenLabs
+      ? 'elevenlabs'
+      : hasGoogleTts
+        ? 'google_wavenet'
+        : hasGeminiTts
+          ? 'gemini_tts'
+          : 'none';
+    res.json({ hasElevenLabs, hasGoogleTts, hasGeminiTts, activeProvider });
+  });
+
+  // Human-quality TTS proxy: ElevenLabs -> Google Cloud Wavenet -> Gemini 3.8 Flash Lite TTS
+  app.post('/api/tts', async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { text?: unknown; lang?: unknown };
+    const text = sanitizeText(body.text, 1500);
+    if (!text) {
+      res.status(400).json({ error: 'TEXT_REQUIRED', message: 'Text is required for TTS.' });
+      return;
+    }
+
+    const rawLang = typeof body.lang === 'string' ? body.lang : 'ar';
+    const baseTtsLang = ALLOWED_LANGS.has(rawLang) ? rawLang : 'ar';
+    const lang = /[\u0600-\u06FF]/.test(text)
+      ? 'ar'
+      : detectServerLang(text, baseTtsLang);
+
+    // 1. ElevenLabs API (primary human voice — eleven_multilingual_v2)
+    const elevenKey = process.env.ELEVENLABS_API_KEY?.trim();
+    if (elevenKey) {
+      const voiceIdMap: Record<string, string> = {
+        ar: process.env.ELEVENLABS_VOICE_AR?.trim() || 'pNInz6obpgDQGcFmaJgB', // natural male multilingual voice
+        fr: process.env.ELEVENLABS_VOICE_FR?.trim() || 'EXAVITQu4vr4xnSDxMaL',
+        en: process.env.ELEVENLABS_VOICE_EN?.trim() || '21m00Tcm4TlvDq8ikWAM',
+        es: process.env.ELEVENLABS_VOICE_ES?.trim() || 'ErXwobaYiN019PkySvjV',
+        nl: process.env.ELEVENLABS_VOICE_EN?.trim() || '21m00Tcm4TlvDq8ikWAM',
+        de: process.env.ELEVENLABS_VOICE_EN?.trim() || '21m00Tcm4TlvDq8ikWAM',
+        it: process.env.ELEVENLABS_VOICE_ES?.trim() || 'ErXwobaYiN019PkySvjV',
+        tzm: process.env.ELEVENLABS_VOICE_AR?.trim() || 'pNInz6obpgDQGcFmaJgB',
+      };
+      const voiceId = voiceIdMap[lang] || voiceIdMap.ar;
+      try {
+        const elRes = await withTimeout(
+          fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
+            method: 'POST',
+            headers: {
+              'xi-api-key': elevenKey,
+              'Content-Type': 'application/json',
+              Accept: 'audio/mpeg',
+            },
+            body: JSON.stringify({
+              text,
+              model_id: 'eleven_multilingual_v2',
+              voice_settings: {
+                stability: 0.7,
+                similarity_boost: 0.8,
+              },
+            }),
+          }),
+          12000,
+          'ElevenLabs TTS'
+        );
+        if (elRes.ok) {
+          const buf = Buffer.from(await elRes.arrayBuffer());
+          res.json({
+            audioBase64: buf.toString('base64'),
+            mimeType: 'audio/mpeg',
+            provider: 'elevenlabs',
+            lang,
+          });
+          return;
+        }
+        console.error('[api/tts:elevenlabs]', elRes.status, await elRes.text().catch(() => ''));
+      } catch (err) {
+        console.error('[api/tts:elevenlabs]', err instanceof Error ? err.message : String(err));
+      }
+    }
+
+    // 2. Google Cloud Text-to-Speech (Wavenet fallback)
+    const googleTtsKey = process.env.GOOGLE_TTS_API_KEY?.trim();
+    if (googleTtsKey) {
+      const wavenetMap: Record<string, { languageCode: string; name: string }> = {
+        ar: { languageCode: 'ar-XA', name: 'ar-XA-Wavenet-B' },
+        fr: { languageCode: 'fr-FR', name: 'fr-FR-Wavenet-A' },
+        en: { languageCode: 'en-US', name: 'en-US-Wavenet-D' },
+        es: { languageCode: 'es-ES', name: 'es-ES-Wavenet-B' },
+        nl: { languageCode: 'nl-NL', name: 'nl-NL-Wavenet-B' },
+        de: { languageCode: 'de-DE', name: 'de-DE-Wavenet-B' },
+        it: { languageCode: 'it-IT', name: 'it-IT-Wavenet-C' },
+        tzm: { languageCode: 'ar-XA', name: 'ar-XA-Wavenet-B' },
+      };
+      const voiceCfg = wavenetMap[lang] || wavenetMap.ar;
+      try {
+        const gRes = await withTimeout(
+          fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(googleTtsKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              input: { text },
+              voice: voiceCfg,
+              audioConfig: { audioEncoding: 'MP3', speakingRate: lang === 'ar' ? 0.92 : 1.0 },
+            }),
+          }),
+          12000,
+          'Google Cloud TTS'
+        );
+        if (gRes.ok) {
+          const gData = (await gRes.json()) as { audioContent?: string };
+          if (gData.audioContent) {
+            res.json({
+              audioBase64: gData.audioContent,
+              mimeType: 'audio/mp3',
+              provider: 'google_wavenet',
+              lang,
+            });
+            return;
+          }
+        }
+        console.error('[api/tts:google_wavenet]', gRes.status, await gRes.text().catch(() => ''));
+      } catch (err) {
+        console.error('[api/tts:google_wavenet]', err instanceof Error ? err.message : String(err));
+      }
+    }
+
+    // 3. Gemini 3.8 Flash Lite TTS (human voice via server-side GEMINI_API_KEY on v1beta)
+    const audioAi = getAudioGenAIClient();
+    if (audioAi) {
+      const geminiLangMap: Record<string, { language: string; voice: string; style: string }> = {
+        ar: {
+          language: 'ar-SA',
+          voice: 'Charon',
+          style: 'Warm, natural Arabic male voice speaking Moroccan Darija clearly. ALWAYS speak in Arabic, NEVER in French.',
+        },
+        fr: {
+          language: 'fr-FR',
+          voice: 'Kore',
+          style: 'Warm, clear natural French voice, calm and reassuring',
+        },
+        en: {
+          language: 'en-US',
+          voice: 'Kore',
+          style: 'Warm, clear natural English voice, calm and reassuring',
+        },
+        es: {
+          language: 'es-ES',
+          voice: 'Kore',
+          style: 'Warm, clear natural Spanish voice, calm and reassuring',
+        },
+        nl: { language: 'nl-NL', voice: 'Kore', style: 'Warm, clear natural Dutch voice' },
+        de: { language: 'de-DE', voice: 'Kore', style: 'Warm, clear natural German voice' },
+        it: { language: 'it-IT', voice: 'Kore', style: 'Warm, clear natural Italian voice' },
+        tzm: { language: 'ar-SA', voice: 'Charon', style: 'Warm, clear natural voice' },
+      };
+      const cfg = geminiLangMap[lang] || geminiLangMap.ar;
+      try {
+        const interaction = await withTimeout(
+          audioAi.interactions.create({
+            model: 'gemini-3.8-flash-lite-tts',
+            input: [
+              {
+                type: 'text',
+                text,
+                annotations: [{ type: 'speech_metadata', style: cfg.style }],
+              },
+            ],
+            response_format: { type: 'audio' },
+            generation_config: {
+              speech_config: [{ language: cfg.language, voice: cfg.voice }],
+            },
+            store: false,
+          }),
+          12000,
+          'Gemini TTS'
+        );
+        const audio = interaction.output_audio;
+        if (audio?.data) {
+          res.json({
+            audioBase64: audio.data,
+            mimeType: audio.mime_type || 'audio/wav',
+            provider: 'gemini_tts',
+            lang,
+          });
+          return;
+        }
+      } catch (err) {
+        console.error('[api/tts:gemini]', err instanceof Error ? err.message : String(err));
+      }
+    }
+
+    res.status(503).json({
+      error: 'TTS_UNAVAILABLE',
+      provider: null,
+      message: 'Human voice TTS provider is unavailable right now.',
+    });
   });
 
   app.post('/api/transcribe-audio', express.json({ limit: '12mb' }), async (req: Request, res: Response) => {
@@ -493,9 +710,14 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
+    process.env.DISABLE_HMR = 'true';
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        ws: false,
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);

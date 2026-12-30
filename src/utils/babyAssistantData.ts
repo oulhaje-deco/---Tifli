@@ -17,7 +17,7 @@ import {
   isSameDay,
   todayISO,
 } from './dateUtils';
-import { detectLanguageFromText } from './speechHelper';
+import { detectLanguageFromText, numberToDarijaWord } from './speechHelper';
 
 export interface BabyAssistantSnapshot {
   name: string;
@@ -221,6 +221,7 @@ const DARIJA_REPLACEMENTS: Array<[RegExp, string]> = [
   [/(?<![A-Za-zÀ-ÿ])taille(?![A-Za-zÀ-ÿ])/gi, 'طول'],
   [/(?<![A-Za-zÀ-ÿ])height(?![A-Za-zÀ-ÿ])/gi, 'طول'],
   [/(?<![A-Za-zÀ-ÿ])sommeil(?![A-Za-zÀ-ÿ])/gi, 'نعاس'],
+  [/(?<![A-Za-zÀ-ÿ])dormir(?![A-Za-zÀ-ÿ])/gi, 'نعاس'],
   [/(?<![A-Za-zÀ-ÿ])dormi(?![A-Za-zÀ-ÿ])/gi, 'نعس'],
   [/(?<![A-Za-zÀ-ÿ])sleep(?![A-Za-zÀ-ÿ])/gi, 'نعاس'],
   [/(?<![A-Za-zÀ-ÿ])couches?(?![A-Za-zÀ-ÿ])/gi, 'حفاظة'],
@@ -235,11 +236,13 @@ const DARIJA_REPLACEMENTS: Array<[RegExp, string]> = [
   [/(?<![A-Za-zÀ-ÿ])urgences?(?![A-Za-zÀ-ÿ])/gi, 'مستعجل'],
   [/(?<![A-Za-zÀ-ÿ])urgent(?![A-Za-zÀ-ÿ])/gi, 'مستعجل'],
   [/(?<![A-Za-zÀ-ÿ])emergency(?![A-Za-zÀ-ÿ])/gi, 'مستعجل'],
+  [/(?<![A-Za-zÀ-ÿ])manger(?![A-Za-zÀ-ÿ])/gi, 'ماكلة'],
   [/(?<![A-Za-zÀ-ÿ])repas(?![A-Za-zÀ-ÿ])/gi, 'ماكلة'],
   [/(?<![A-Za-zÀ-ÿ])meals?(?![A-Za-zÀ-ÿ])/gi, 'وجبات'],
   [/(?<![A-Za-zÀ-ÿ])pur[ée]es?(?![A-Za-zÀ-ÿ])/gi, 'بوري'],
   [/(?<![A-Za-zÀ-ÿ])allergies?(?![A-Za-zÀ-ÿ])/gi, 'حساسية'],
   [/(?<![A-Za-zÀ-ÿ])allergy(?![A-Za-zÀ-ÿ])/gi, 'حساسية'],
+  [/(?<![A-Za-zÀ-ÿ])dans(?![A-Za-zÀ-ÿ])/gi, 'من بعد'],
   [/(?<![A-Za-zÀ-ÿ])mois(?![A-Za-zÀ-ÿ])/gi, 'شهور'],
   [/(?<![A-Za-zÀ-ÿ])months?(?![A-Za-zÀ-ÿ])/gi, 'شهور'],
   [/(?<![A-Za-zÀ-ÿ])jours?(?![A-Za-zÀ-ÿ])/gi, 'أيام'],
@@ -250,6 +253,7 @@ const DARIJA_REPLACEMENTS: Array<[RegExp, string]> = [
   [/(?<![A-Za-zÀ-ÿ])semaines?(?![A-Za-zÀ-ÿ])/gi, 'أسابيع'],
   [/(?<![A-Za-zÀ-ÿ])weeks?(?![A-Za-zÀ-ÿ])/gi, 'أسابيع'],
   [/(?<![A-Za-zÀ-ÿ])b[ée]b[ée]s?(?![A-Za-zÀ-ÿ])/gi, 'طفل'],
+  [/(?<![A-Za-zÀ-ÿ])enfants?(?![A-Za-zÀ-ÿ])/gi, 'طفل'],
   [/(?<![A-Za-zÀ-ÿ])baby(?![A-Za-zÀ-ÿ])/gi, 'طفل'],
   [/(\d)\s*ml(?![A-Za-zÀ-ÿ])/gi, '$1مل'],
   [/(?<![A-Za-zÀ-ÿ])ml(?![A-Za-zÀ-ÿ])/gi, 'مل'],
@@ -407,6 +411,63 @@ function buildRealMedicineAnswer(db: TifliDB, babyName: string, lang: AppLanguag
   return fmt(t.assistant.localMedicineReply, { value: lines.join(' | ') });
 }
 
+function buildFullVaccineSentence(
+  db: TifliDB,
+  babyName: string,
+  lang: AppLanguage,
+  t: Translations
+): string {
+  const nextVac = db.vaccines
+    .filter((v) => !v.done)
+    .map((v) => {
+      const expectedDate = getVaccineExpectedDate(db.baby.birthDate, v);
+      const diff = daysUntilDate(expectedDate);
+      return { v, diff };
+    })
+    .sort((a, b) => a.diff - b.diff)[0];
+
+  if (!nextVac) {
+    if (lang === 'ar') return `ما شاء الله، ${babyName} كمل جميع التلقيحات المسجلة ديالو.`;
+    if (lang === 'fr') return `${babyName} a déjà terminé tous les vaccins enregistrés.`;
+    if (lang === 'en') return `${babyName} has already completed all logged vaccines.`;
+    if (lang === 'es') return `${babyName} ya completó todas las vacunas registradas.`;
+    return fmt(t.assistant.localVaccineReply, { value: t.common.none });
+  }
+
+  const tv = translateVaccine(nextVac.v, t);
+  const diff = nextVac.diff;
+
+  if (lang === 'ar') {
+    const daysText =
+      diff > 0
+        ? `باقي ليه ${numberToDarijaWord(diff)} يوم`
+        : diff === 0
+          ? 'الموعد ديالو هو اليوم'
+          : `فات الوقت ديالو بـ ${numberToDarijaWord(Math.abs(diff))} يوم`;
+
+    // Natural Darija stage & protection sentence (never bare numbers like "9 - 18")
+    if (nextVac.v.id === 'vac-9m') {
+      return `التلقيح الجاي ديال ${babyName} هو تلقيح ديال تسع شهور، ${daysText}، و هو تلقيح مهم باش يحميه من الحصبة.`;
+    }
+    const cleanName = tv.name.replace(/\([^)]*\)/g, '').trim();
+    const cleanDetails = tv.details.replace(/\([^)]*\)/g, '').trim();
+    return `التلقيح الجاي ديال ${babyName} هو ${cleanName}، ${daysText}، و هو ${cleanDetails}.`;
+  }
+
+  const daysLabel = formatDaysRemainingLocalized(diff, lang);
+  if (lang === 'fr') {
+    return `Le prochain vaccin de ${babyName} est celui de ${tv.stageLabel}, ${daysLabel}. Il protège contre ${tv.details}.`;
+  }
+  if (lang === 'en') {
+    return `${babyName}'s next vaccine is the ${tv.stageLabel} vaccine, ${daysLabel}. It helps protect against ${tv.details}.`;
+  }
+  if (lang === 'es') {
+    return `La próxima vacuna de ${babyName} es la de ${tv.stageLabel}, ${daysLabel}. Ayuda a proteger contra ${tv.details}.`;
+  }
+
+  return fmt(t.assistant.localVaccineReply, { value: `${tv.stageLabel} - ${tv.name} - ${daysLabel}` });
+}
+
 export function tryLocalBabyAnswer(
   question: string,
   babyData: BabyAssistantSnapshot,
@@ -477,6 +538,9 @@ export function tryLocalBabyAnswer(
       'ⵜⴰⴳⵣⵣⴰⵢⵜ',
     ])
   ) {
+    if (db) {
+      return buildFullVaccineSentence(db, babyData.name, lang, t);
+    }
     return fmt(t.assistant.localVaccineReply, { value: babyData.nextVaccine });
   }
 
@@ -572,7 +636,7 @@ function buildLocalFallbackAnswer(
     return buildRealMedicineAnswer(db, babyData.name, lang, t);
   }
   if (includesAny(q, ['تلقيح', 'vaccin', 'vaccine', 'vacuna'])) {
-    return fmt(t.assistant.localVaccineReply, { value: babyData.nextVaccine });
+    return buildFullVaccineSentence(db, babyData.name, lang, t);
   }
   if (includesAny(q, ['موعد', 'طبيب', 'rendez-vous', 'appointment', 'cita'])) {
     if (lang === 'ar') return `أقرب موعد مسجل لـ ${babyData.name}: ${babyData.upcomingAppointment}.`;
@@ -583,10 +647,15 @@ function buildLocalFallbackAnswer(
     return `${babyData.name}: ${babyData.allergies}`;
   }
 
-  // 4. Friendly live summary from Adam's data
+  // 4. Friendly live summary from Adam's data (full natural sentence, never bare numbers)
   const medSummary = buildRealMedicineAnswer(db, babyData.name, lang, t);
+  const fullVac = buildFullVaccineSentence(db, babyData.name, lang, t);
+  const enrichedData = { ...babyData, nextVaccine: fullVac };
+  if (lang === 'ar') {
+    return `حسب الداتا ديال ${babyData.name}، العمر ديالو ${babyData.age}، والوزن ${babyData.weight}، ورضع اليوم ${babyData.feedsToday}. ${medSummary}. ${fullVac}`;
+  }
   const general = GENERAL_FALLBACK_REPLIES[lang] || GENERAL_FALLBACK_REPLIES.ar;
-  return general(babyData, medSummary);
+  return general(enrichedData, medSummary);
 }
 
 async function fetchAskWithRetry(bodyPayload: unknown): Promise<{
@@ -657,12 +726,26 @@ export async function askBabyAssistant(
   db: TifliDB,
   history: AssistantMessage[]
 ): Promise<AskAssistantResult> {
-  // 0. Strict rule: ANY Arabic character forces Darija ('ar') ONLY
+  // 0. Strict rule: ANY Arabic character forces Darija ('ar') ONLY; otherwise detect or keep locked currentLang
   const detectedLang: AppLanguage = /[\u0600-\u06FF]/.test(question)
     ? 'ar'
     : detectLanguageFromText(question, userLang);
   const replyT = getTranslations(detectedLang);
-  const liveBabyData = buildBabyAssistantData(db, detectedLang, replyT);
+  const rawBabyData = buildBabyAssistantData(db, detectedLang, replyT);
+  const liveBabyData: BabyAssistantSnapshot =
+    detectedLang === 'ar'
+      ? ({
+          ...Object.fromEntries(
+            Object.entries(rawBabyData).map(([k, v]) => [
+              k,
+              typeof v === 'string' ? sanitizeDarijaOutput(v) : v,
+            ])
+          ),
+          nextVaccine: sanitizeDarijaOutput(
+            buildFullVaccineSentence(db, rawBabyData.name, 'ar', replyT)
+          ),
+        } as BabyAssistantSnapshot)
+      : rawBabyData;
 
   // 1. Fast instant answer from live Tifli/Firebase baby data (greetings, feed, medicine, growth, vaccine, sleep, diapers)
   const local = tryLocalBabyAnswer(question, liveBabyData, replyT, db, detectedLang);
@@ -670,15 +753,16 @@ export async function askBabyAssistant(
     return { answer: maybeSanitize(local, detectedLang), source: 'data', detectedLang };
   }
 
-  // 2. Keep history strictly matched to target language so old French turns never leak into Darija replies
+  // 2. Keep history strictly matched to target language so old turns never leak across languages
   const compactHistory = history
     .filter((m) => {
       if (m.isError) return false;
       if (detectedLang === 'ar') {
         const hasArabic = /[\u0600-\u06FF]/.test(m.text);
-        const hasFrenchLeak = /\b(médicament|medicament|pas encore|donné|biberon|vaccin|poids|sommeil|couche)\b/i.test(m.text);
+        const hasFrenchLeak = /(?<![A-Za-zÀ-ÿ])(médicament|medicament|pas encore|donné|biberon|vaccin|poids|sommeil|couche)(?![A-Za-zÀ-ÿ])/i.test(m.text);
         return hasArabic && !hasFrenchLeak;
       }
+      if (/[\u0600-\u06FF]/.test(m.text)) return false;
       return !m.lang || m.lang === detectedLang;
     })
     .slice(-6)

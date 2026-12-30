@@ -27,6 +27,7 @@ import { formatTimeHM, generateId } from '../utils/dateUtils';
 import {
   getSpeechRecognitionCtor,
   isSpeechSynthesisSupported,
+  loadVoices,
   SPEECH_RECOGNITION_LANGS,
   speakText,
   stopSpeaking,
@@ -40,6 +41,9 @@ interface AssistantDrawerProps {
 
 const SILENCE_AUTO_SEND_MS = 2000;
 const AI_LANG_STORAGE_KEY = 'tifli_ai_lang';
+const AI_VOICE_LANG_STORAGE_KEY = 'tifli_ai_voice_lang';
+
+type AiVoiceLang = 'ar' | 'fr';
 
 function loadSavedAiLang(fallback: AppLanguage): AppLanguage {
   try {
@@ -49,6 +53,16 @@ function loadSavedAiLang(fallback: AppLanguage): AppLanguage {
     // ignore storage errors
   }
   return fallback;
+}
+
+function loadSavedVoiceLang(): AiVoiceLang {
+  try {
+    const saved = localStorage.getItem(AI_VOICE_LANG_STORAGE_KEY);
+    if (saved === 'fr' || saved === 'ar') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'ar';
 }
 
 function fileToBase64(file: File): Promise<string> {
@@ -78,6 +92,7 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({ open, onClose 
 
   // Voice output (TTS)
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceLang, setVoiceLang] = useState<AiVoiceLang>(() => loadSavedVoiceLang());
   const [speakingId, setSpeakingId] = useState<string | null>(null);
 
   // Voice input (STT)
@@ -96,8 +111,27 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({ open, onClose 
   const speechSupported = useMemo(() => Boolean(getSpeechRecognitionCtor()), []);
 
   useEffect(() => {
+    if (!isSpeechSynthesisSupported()) return;
+    loadVoices();
+    window.speechSynthesis.onvoiceschanged = () => {
+      loadVoices();
+    };
+  }, []);
+
+  useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
+
+  const handleSelectVoiceLang = (next: AiVoiceLang) => {
+    setVoiceLang(next);
+    stopSpeaking();
+    setSpeakingId(null);
+    try {
+      localStorage.setItem(AI_VOICE_LANG_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const handleSelectAiLang = (next: AppLanguage) => {
     setAiLang(next);
@@ -139,11 +173,17 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({ open, onClose 
 
   const playReplyVoice = useCallback((id: string, text: string, lang: AppLanguage) => {
     if (!isSpeechSynthesisSupported()) return;
-    speakText(text, lang, {
+    // Any Arabic text strictly plays in ar-SA; English stays en-US; otherwise follow user's saved voice choice
+    const targetLang: AppLanguage = /[\u0600-\u06FF]/.test(text)
+      ? 'ar'
+      : lang === 'en'
+        ? 'en'
+        : voiceLang;
+    speakText(text, targetLang, {
       onStart: () => setSpeakingId(id),
       onEnd: () => setSpeakingId((curr) => (curr === id ? null : curr)),
     });
-  }, []);
+  }, [voiceLang]);
 
   const silenceAll = useCallback(() => {
     stopSpeaking();
@@ -502,6 +542,36 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({ open, onClose 
           <span aria-hidden="true" className="text-slate-300">·</span>
           <span className="tabular-nums font-semibold text-[#15803D]">{babyData.feedsToday}</span>
         </div>
+
+        {/* Voice Language Selector saved in localStorage: tifli_ai_voice_lang */}
+        {isSpeechSynthesisSupported() && (
+          <div className="px-4 sm:px-5 py-2 bg-white border-b border-slate-100 flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleSelectVoiceLang('ar')}
+              aria-pressed={voiceLang === 'ar'}
+              className={`min-h-[34px] px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
+                voiceLang === 'ar'
+                  ? 'bg-[#0E7490] text-white shadow-xs'
+                  : 'bg-[#F4F7F9] border border-slate-200 text-slate-700 hover:bg-[#EBF8FB]'
+              }`}
+            >
+              صوت عربي 🇲🇦
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectVoiceLang('fr')}
+              aria-pressed={voiceLang === 'fr'}
+              className={`min-h-[34px] px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
+                voiceLang === 'fr'
+                  ? 'bg-[#0E7490] text-white shadow-xs'
+                  : 'bg-[#F4F7F9] border border-slate-200 text-slate-700 hover:bg-[#EBF8FB]'
+              }`}
+            >
+              صوت فرنسي 🇫🇷
+            </button>
+          </div>
+        )}
 
         {/* Active Speaking Stop Bar */}
         {speakingId && (

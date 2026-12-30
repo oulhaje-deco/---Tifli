@@ -860,7 +860,7 @@ export const ar: Translations = {
     voiceOn: 'الصوت خدام',
     voiceOff: 'الصوت مسكت',
     stopSpeaking: 'سكت الصوت',
-    speakMessage: 'عاود سمع',
+    speakMessage: 'عاود سمع 🔊',
     sourcesLabel: 'المصادر',
     errApiKey: 'خاص تتأكد من مفتاح الخدمة في Settings > Secrets.',
     errRateLimit: 'كاين ضغط كبير دابا، جرب عاود بعد شوية.',

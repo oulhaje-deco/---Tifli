@@ -138,14 +138,14 @@ function sanitizeBabyData(raw: unknown): Record<string, string> {
 function buildAbsoluteLanguageRule(userLang: string): string {
   const label =
     userLang === 'ar'
-      ? 'Arabic Moroccan Darija (الدارجة المغربية)'
-      : LANG_NAMES[userLang] || 'Arabic Moroccan Darija (الدارجة المغربية)';
+      ? 'Darija (الدارجة المغربية النقية)'
+      : LANG_NAMES[userLang] || 'Darija (الدارجة المغربية النقية)';
   return [
-    `IGNORE browser language, IGNORE system language. ONLY use user's question language. Apply on desktop AND mobile.`,
-    `ABSOLUTE RULE: Answer ONLY in ${label}. ZERO words in any other language.`,
+    `ABSOLUTE RULE: Answer ONLY in the language of the user's last message. If Darija, use ONLY Darija. ZERO French words. If French, use ONLY French.`,
+    `IGNORE browser language, IGNORE system language, IGNORE Chrome/Windows/phone language. Apply on desktop AND mobile.`,
     userLang === 'ar'
-      ? `The user asked in Arabic/Darija, so reply 100% in Arabic/Darija even if Chrome or the system is in French. DO NOT use French words like médicament, vaccin, biberon, température. Use ONLY: دوا، تلقيح، رضعة، حرارة. If you use ONE French word, the answer is WRONG.`
-      : `The user asked in ${label}, so reply 100% in ${label} with zero Arabic or other-language words.`,
+      ? `Target: ${label}. NEVER use French words like: médicament, vaccin, biberon, température, fièvre, dormir. ALWAYS use: دوا، تلقيح، رضعة، حرارة، سخونية، نعاس.`
+      : `Target: ${label}. Reply 100% in ${label} with ZERO words in any other language.`,
   ].join(' ');
 }
 
@@ -191,8 +191,8 @@ const DARIJA_REPLACEMENTS: Array<[RegExp, string]> = [
   [/(?<![A-Za-zÀ-ÿ])sleep(?![A-Za-zÀ-ÿ])/gi, 'نعاس'],
   [/(?<![A-Za-zÀ-ÿ])couches?(?![A-Za-zÀ-ÿ])/gi, 'حفاظة'],
   [/(?<![A-Za-zÀ-ÿ])diapers?(?![A-Za-zÀ-ÿ])/gi, 'حفاظة'],
-  [/(?<![A-Za-zÀ-ÿ])fi[èe]vres?(?![A-Za-zÀ-ÿ])/gi, 'السخانة'],
-  [/(?<![A-Za-zÀ-ÿ])fever(?![A-Za-zÀ-ÿ])/gi, 'السخانة'],
+  [/(?<![A-Za-zÀ-ÿ])fi[èe]vres?(?![A-Za-zÀ-ÿ])/gi, 'سخونية'],
+  [/(?<![A-Za-zÀ-ÿ])fever(?![A-Za-zÀ-ÿ])/gi, 'سخونية'],
   [/(?<![A-Za-zÀ-ÿ])temp[ée]rature(?![A-Za-zÀ-ÿ])/gi, 'حرارة'],
   [/(?<![A-Za-zÀ-ÿ])temperature(?![A-Za-zÀ-ÿ])/gi, 'حرارة'],
   [/(?<![A-Za-zÀ-ÿ])m[ée]decins?(?![A-Za-zÀ-ÿ])/gi, 'طبيب'],
@@ -279,10 +279,10 @@ function buildSystemInstruction(userLang: string, babyData: Record<string, strin
           `Style rules for Moroccan Darija (الدارجة المغربية الفصحى النقية):`,
           `- Speak clean, warm, everyday home Moroccan Darija that any Moroccan mother understands immediately.`,
           `- Speak calmly and gently like a caring Moroccan doctor reassuring a mother, sentence by sentence.`,
-          `- Use simple warm Moroccan words ONLY: ولدك، بنتك، التلقيح، الطبيب، الحليب، السخانة، الرضعة، الدوا.`,
+          `- Use simple warm Moroccan words ONLY: ولدك، بنتك، دوا، تلقيح، رضعة، حرارة، سخونية، نعاس، الطبيب، الحليب.`,
           `- NEVER use stiff news-broadcast classical Arabic, NEVER use rough street slang, and NEVER insert French words.`,
           `- Keep sentences short with clear natural pauses (commas and periods) so the mother understands and feels comforted.`,
-          `- Example of exact desired style: "دابا ولدك آدم عندو 7 شهور، خاصو ياخد التلقيح ديالو هاد الأسبوع، ما تخافيش، غير شوية ديال السخانة و غادي يدوز."`,
+          `- Example of exact desired style: "ولدك آدم عندو 7 شهور، التلقيح الجاي ديالو باقي ليه 18 يوم، و هو تلقيح مهم باش يحميه. ما تخافيش، غير شوية ديال السخونية و غادي يدوز."`,
         ].join('\n')
       : `Speak calmly, warmly, and reassuringly in short clear sentences with natural pauses.`,
     `Always write complete, natural, full sentences (NEVER reply with bare numbers like "9 - 18"). Plain text only, NO markdown bullets, NO asterisks, NO code blocks, NO parenthetical codes like (RR1).`,

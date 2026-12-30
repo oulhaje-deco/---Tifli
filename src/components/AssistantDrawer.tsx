@@ -747,7 +747,7 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({ open, onClose 
                     : 'bg-[#F4F7F9] text-slate-700 border border-slate-200 hover:bg-[#EBF8FB]'
                 }`}
               >
-                <span>أوتوماتيك (نفس اللغة اللي سولت بيها) ✅</span>
+                <span>أوتوماتيك (نفس لغة السؤال) ✅</span>
                 {langMode === 'auto' && <CheckCircle2 className="w-4 h-4 shrink-0" />}
               </button>
 

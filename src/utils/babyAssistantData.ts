@@ -226,8 +226,8 @@ const DARIJA_REPLACEMENTS: Array<[RegExp, string]> = [
   [/(?<![A-Za-zÀ-ÿ])sleep(?![A-Za-zÀ-ÿ])/gi, 'نعاس'],
   [/(?<![A-Za-zÀ-ÿ])couches?(?![A-Za-zÀ-ÿ])/gi, 'حفاظة'],
   [/(?<![A-Za-zÀ-ÿ])diapers?(?![A-Za-zÀ-ÿ])/gi, 'حفاظة'],
-  [/(?<![A-Za-zÀ-ÿ])fi[èe]vres?(?![A-Za-zÀ-ÿ])/gi, 'السخانة'],
-  [/(?<![A-Za-zÀ-ÿ])fever(?![A-Za-zÀ-ÿ])/gi, 'السخانة'],
+  [/(?<![A-Za-zÀ-ÿ])fi[èe]vres?(?![A-Za-zÀ-ÿ])/gi, 'سخونية'],
+  [/(?<![A-Za-zÀ-ÿ])fever(?![A-Za-zÀ-ÿ])/gi, 'سخونية'],
   [/(?<![A-Za-zÀ-ÿ])temp[ée]rature(?![A-Za-zÀ-ÿ])/gi, 'حرارة'],
   [/(?<![A-Za-zÀ-ÿ])temperature(?![A-Za-zÀ-ÿ])/gi, 'حرارة'],
   [/(?<![A-Za-zÀ-ÿ])m[ée]decins?(?![A-Za-zÀ-ÿ])/gi, 'طبيب'],
@@ -445,13 +445,14 @@ function buildFullVaccineSentence(
           ? 'الموعد ديالو هو اليوم'
           : `فات الوقت ديالو بـ ${numberToDarijaWord(Math.abs(diff))} يوم`;
 
-    // Natural Darija stage & protection sentence (never bare numbers like "9 - 18")
+    const childLabel = db.baby.gender === 'girl' ? `بنتك ${babyName}` : `ولدك ${babyName}`;
+    // Natural warm Darija sentence (never bare numbers like "9 - 18")
     if (nextVac.v.id === 'vac-9m') {
-      return `التلقيح الجاي ديال ${babyName} هو تلقيح ديال تسع شهور، ${daysText}، و هو تلقيح مهم باش يحميه من الحصبة.`;
+      return `${childLabel} التلقيح الجاي ديالو ديال تسع شهور، ${daysText}، و هو تلقيح مهم باش يحميه من الحصبة. ما تخافيش، غير شوية ديال السخونية و غادي يدوز.`;
     }
     const cleanName = tv.name.replace(/\([^)]*\)/g, '').trim();
     const cleanDetails = tv.details.replace(/\([^)]*\)/g, '').trim();
-    return `التلقيح الجاي ديال ${babyName} هو ${cleanName}، ${daysText}، و هو ${cleanDetails}.`;
+    return `${childLabel} التلقيح الجاي ديالو هو ${cleanName}، ${daysText}، و هو ${cleanDetails}. ما تخافيش، غير شوية ديال السخونية و غادي يدوز.`;
   }
 
   const daysLabel = formatDaysRemainingLocalized(diff, lang);

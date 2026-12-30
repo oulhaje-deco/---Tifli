@@ -135,7 +135,97 @@ function sanitizeBabyData(raw: unknown): Record<string, string> {
   return clean;
 }
 
-function sanitizeHistory(raw: unknown): HistoryTurn[] {
+const DARIJA_STRICT_RULE =
+  'RULE ABSOLUE: Réponds UNIQUEMENT en Darija marocaine. INTERDIT de mettre un seul mot en français ou en anglais. Même le mot Médicament, dis دوا. Même le mot Vitamine, dis فيتامين. 100% Darija.';
+
+const DARIJA_REPLACEMENTS: Array<[RegExp, string]> = [
+  [/(?<![A-Za-zÀ-ÿ])pas\s+encore\s+donn[ée]e?s?(?![A-Za-zÀ-ÿ])/gi, 'باقي ما تعطاش'],
+  [/(?<![A-Za-zÀ-ÿ])d[ée]j[àa]\s+donn[ée]e?s?(?![A-Za-zÀ-ÿ])/gi, 'تعطى'],
+  [/(?<![A-Za-zÀ-ÿ])non\s+donn[ée]e?s?(?![A-Za-zÀ-ÿ])/gi, 'باقي ما تعطاش'],
+  [/(?<![A-Za-zÀ-ÿ])pas\s+donn[ée]e?s?(?![A-Za-zÀ-ÿ])/gi, 'باقي ما تعطاش'],
+  [/(?<![A-Za-zÀ-ÿ])not\s+(?:yet\s+)?given(?:\s+yet)?(?![A-Za-zÀ-ÿ])/gi, 'باقي ما تعطاش'],
+  [/(?<![A-Za-zÀ-ÿ])already\s+given(?![A-Za-zÀ-ÿ])/gi, 'تعطى'],
+  [/(?<![A-Za-zÀ-ÿ])en\s+retard(?![A-Za-zÀ-ÿ])/gi, 'فات الوقت'],
+  [/(?<![A-Za-zÀ-ÿ])aujourd['’]hui(?![A-Za-zÀ-ÿ])/gi, 'اليوم'],
+  [/(?<![A-Za-zÀ-ÿ])demain(?![A-Za-zÀ-ÿ])/gi, 'غدا'],
+  [/(?<![A-Za-zÀ-ÿ])hier(?![A-Za-zÀ-ÿ])/gi, 'البارح'],
+  [/(?<![A-Za-zÀ-ÿ])bonjour(?![A-Za-zÀ-ÿ])/gi, 'السلام عليكم'],
+  [/(?<![A-Za-zÀ-ÿ])bonsoir(?![A-Za-zÀ-ÿ])/gi, 'مساء الخير'],
+  [/(?<![A-Za-zÀ-ÿ])merci(?:\s+beaucoup)?(?![A-Za-zÀ-ÿ])/gi, 'شكرا'],
+  [/(?<![A-Za-zÀ-ÿ])m[ée]dicaments?(?![A-Za-zÀ-ÿ])/gi, 'دوا'],
+  [/(?<![A-Za-zÀ-ÿ])medications?(?![A-Za-zÀ-ÿ])/gi, 'دوا'],
+  [/(?<![A-Za-zÀ-ÿ])medicines?(?![A-Za-zÀ-ÿ])/gi, 'دوا'],
+  [/(?<![A-Za-zÀ-ÿ])vitamines?(?![A-Za-zÀ-ÿ])/gi, 'فيتامين'],
+  [/(?<![A-Za-zÀ-ÿ])vitamins?(?![A-Za-zÀ-ÿ])/gi, 'فيتامين'],
+  [/(?<![A-Za-zÀ-ÿ])donn[ée]e?s?(?![A-Za-zÀ-ÿ])/gi, 'تعطى'],
+  [/(?<![A-Za-zÀ-ÿ])donner(?![A-Za-zÀ-ÿ])/gi, 'تعطي'],
+  [/(?<![A-Za-zÀ-ÿ])given(?![A-Za-zÀ-ÿ])/gi, 'تعطى'],
+  [/(?<![A-Za-zÀ-ÿ])biberons?(?![A-Za-zÀ-ÿ])/gi, 'رضعة'],
+  [/(?<![A-Za-zÀ-ÿ])t[ée]t[ée]es?(?![A-Za-zÀ-ÿ])/gi, 'رضعة'],
+  [/(?<![A-Za-zÀ-ÿ])feedings?(?![A-Za-zÀ-ÿ])/gi, 'رضعة'],
+  [/(?<![A-Za-zÀ-ÿ])feeds?(?![A-Za-zÀ-ÿ])/gi, 'رضعات'],
+  [/(?<![A-Za-zÀ-ÿ])bottles?(?![A-Za-zÀ-ÿ])/gi, 'رضعة'],
+  [/(?<![A-Za-zÀ-ÿ])lait(?![A-Za-zÀ-ÿ])/gi, 'حليب'],
+  [/(?<![A-Za-zÀ-ÿ])milk(?![A-Za-zÀ-ÿ])/gi, 'حليب'],
+  [/(?<![A-Za-zÀ-ÿ])vaccinations?(?![A-Za-zÀ-ÿ])/gi, 'تلقيح'],
+  [/(?<![A-Za-zÀ-ÿ])vaccins?(?![A-Za-zÀ-ÿ])/gi, 'تلقيح'],
+  [/(?<![A-Za-zÀ-ÿ])vaccines?(?![A-Za-zÀ-ÿ])/gi, 'تلقيح'],
+  [/(?<![A-Za-zÀ-ÿ])poids(?![A-Za-zÀ-ÿ])/gi, 'وزن'],
+  [/(?<![A-Za-zÀ-ÿ])weight(?![A-Za-zÀ-ÿ])/gi, 'وزن'],
+  [/(?<![A-Za-zÀ-ÿ])taille(?![A-Za-zÀ-ÿ])/gi, 'طول'],
+  [/(?<![A-Za-zÀ-ÿ])height(?![A-Za-zÀ-ÿ])/gi, 'طول'],
+  [/(?<![A-Za-zÀ-ÿ])sommeil(?![A-Za-zÀ-ÿ])/gi, 'نعاس'],
+  [/(?<![A-Za-zÀ-ÿ])dormi(?![A-Za-zÀ-ÿ])/gi, 'نعس'],
+  [/(?<![A-Za-zÀ-ÿ])sleep(?![A-Za-zÀ-ÿ])/gi, 'نعاس'],
+  [/(?<![A-Za-zÀ-ÿ])couches?(?![A-Za-zÀ-ÿ])/gi, 'حفاظة'],
+  [/(?<![A-Za-zÀ-ÿ])diapers?(?![A-Za-zÀ-ÿ])/gi, 'حفاظة'],
+  [/(?<![A-Za-zÀ-ÿ])fi[èe]vres?(?![A-Za-zÀ-ÿ])/gi, 'سخونية'],
+  [/(?<![A-Za-zÀ-ÿ])fever(?![A-Za-zÀ-ÿ])/gi, 'سخونية'],
+  [/(?<![A-Za-zÀ-ÿ])temp[ée]rature(?![A-Za-zÀ-ÿ])/gi, 'حرارة'],
+  [/(?<![A-Za-zÀ-ÿ])temperature(?![A-Za-zÀ-ÿ])/gi, 'حرارة'],
+  [/(?<![A-Za-zÀ-ÿ])m[ée]decins?(?![A-Za-zÀ-ÿ])/gi, 'طبيب'],
+  [/(?<![A-Za-zÀ-ÿ])p[ée]diatres?(?![A-Za-zÀ-ÿ])/gi, 'طبيب'],
+  [/(?<![A-Za-zÀ-ÿ])doctors?(?![A-Za-zÀ-ÿ])/gi, 'طبيب'],
+  [/(?<![A-Za-zÀ-ÿ])urgences?(?![A-Za-zÀ-ÿ])/gi, 'مستعجل'],
+  [/(?<![A-Za-zÀ-ÿ])urgent(?![A-Za-zÀ-ÿ])/gi, 'مستعجل'],
+  [/(?<![A-Za-zÀ-ÿ])emergency(?![A-Za-zÀ-ÿ])/gi, 'مستعجل'],
+  [/(?<![A-Za-zÀ-ÿ])repas(?![A-Za-zÀ-ÿ])/gi, 'ماكلة'],
+  [/(?<![A-Za-zÀ-ÿ])meals?(?![A-Za-zÀ-ÿ])/gi, 'وجبات'],
+  [/(?<![A-Za-zÀ-ÿ])pur[ée]es?(?![A-Za-zÀ-ÿ])/gi, 'بوري'],
+  [/(?<![A-Za-zÀ-ÿ])allergies?(?![A-Za-zÀ-ÿ])/gi, 'حساسية'],
+  [/(?<![A-Za-zÀ-ÿ])allergy(?![A-Za-zÀ-ÿ])/gi, 'حساسية'],
+  [/(?<![A-Za-zÀ-ÿ])mois(?![A-Za-zÀ-ÿ])/gi, 'شهور'],
+  [/(?<![A-Za-zÀ-ÿ])months?(?![A-Za-zÀ-ÿ])/gi, 'شهور'],
+  [/(?<![A-Za-zÀ-ÿ])jours?(?![A-Za-zÀ-ÿ])/gi, 'أيام'],
+  [/(?<![A-Za-zÀ-ÿ])days?(?![A-Za-zÀ-ÿ])/gi, 'أيام'],
+  [/(?<![A-Za-zÀ-ÿ])heures?(?![A-Za-zÀ-ÿ])/gi, 'ساعات'],
+  [/(?<![A-Za-zÀ-ÿ])hours?(?![A-Za-zÀ-ÿ])/gi, 'ساعات'],
+  [/(?<![A-Za-zÀ-ÿ])minutes?(?![A-Za-zÀ-ÿ])/gi, 'دقائق'],
+  [/(?<![A-Za-zÀ-ÿ])semaines?(?![A-Za-zÀ-ÿ])/gi, 'أسابيع'],
+  [/(?<![A-Za-zÀ-ÿ])weeks?(?![A-Za-zÀ-ÿ])/gi, 'أسابيع'],
+  [/(?<![A-Za-zÀ-ÿ])b[ée]b[ée]s?(?![A-Za-zÀ-ÿ])/gi, 'طفل'],
+  [/(?<![A-Za-zÀ-ÿ])baby(?![A-Za-zÀ-ÿ])/gi, 'طفل'],
+  [/(\d)\s*ml(?![A-Za-zÀ-ÿ])/gi, '$1مل'],
+  [/(?<![A-Za-zÀ-ÿ])ml(?![A-Za-zÀ-ÿ])/gi, 'مل'],
+  [/(?<![A-Za-zÀ-ÿ])kg(?![A-Za-zÀ-ÿ])/gi, 'كلغ'],
+  [/(?<![A-Za-zÀ-ÿ])cm(?![A-Za-zÀ-ÿ])/gi, 'سم'],
+];
+
+function sanitizeDarijaOutput(text: string): string {
+  let out = text;
+  for (const [pattern, replacement] of DARIJA_REPLACEMENTS) {
+    out = out.replace(pattern, replacement);
+  }
+  out = out
+    .replace(/\s*\.\s*\./g, '.')
+    .replace(/\s+([،.,!؟])/g, '$1')
+    .replace(/([،.])\s*([،.])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return out;
+}
+
+function sanitizeHistory(raw: unknown, detectedLang: string): HistoryTurn[] {
   if (!Array.isArray(raw)) return [];
   const turns: HistoryTurn[] = [];
   for (const item of raw.slice(-6)) {
@@ -143,9 +233,16 @@ function sanitizeHistory(raw: unknown): HistoryTurn[] {
     const entry = item as Record<string, unknown>;
     const role = entry.role === 'assistant' ? 'assistant' : entry.role === 'user' ? 'user' : null;
     const text = sanitizeText(entry.text, 600);
-    if (role && text) {
-      turns.push({ role, text });
+    if (!role || !text) continue;
+
+    // Prevent mismatched-language history (e.g. old French assistant turns) from leaking into Darija replies
+    if (detectedLang === 'ar') {
+      const hasArabic = /[\u0600-\u06FF]/.test(text);
+      const hasMixedFrench = /\b(médicament|medicament|pas encore|donné|biberon|vaccin|poids|sommeil|couche)\b/i.test(text);
+      if (!hasArabic || hasMixedFrench) continue;
     }
+
+    turns.push({ role, text });
   }
   return turns;
 }
@@ -154,7 +251,8 @@ function buildSystemInstruction(userLang: string, babyData: Record<string, strin
   const langName = LANG_NAMES[userLang] || LANG_NAMES.ar;
   const urgentPhrase = URGENT_PHRASES[userLang] || URGENT_PHRASES.ar;
 
-  return [
+  const lines = [
+    ...(userLang === 'ar' ? [DARIJA_STRICT_RULE] : []),
     `You are a warm, practical pediatric parenting helper inside the Tifli family baby tracker app.`,
     `IMPORTANT: You MUST answer in EXACTLY the same language as the user's question. If user writes in Arabic/Darija, answer ONLY in Arabic/Darija. Never change language. Target language for this reply: ${langName}.`,
     `Keep answers concise, clear, calm, and easy to listen to aloud (2 to 4 short sentences max, plain text only, NO markdown bullets, NO asterisks, NO code blocks).`,
@@ -165,18 +263,31 @@ function buildSystemInstruction(userLang: string, babyData: Record<string, strin
     `- If the question mentions any serious or urgent symptom (high fever >= 39°C, any fever in a baby under 3 months, difficulty breathing, blue lips, seizures, extreme lethargy/unresponsiveness, blood in stool/vomit, severe dehydration, stiff neck, severe allergic swelling), start your response immediately with a clear urgent warning telling the parent to see a doctor right now (for example: "${urgentPhrase}") and advise emergency care.`,
     `- For general parenting, feeding, or nutrition questions not in the child's data, give practical age-appropriate guidance tailored to the child's age (${babyData.age || 'infant'}).`,
     `- Never claim you logged or modified any data in the app.`,
-  ].join('\n');
+    ...(userLang === 'ar' ? [DARIJA_STRICT_RULE] : []),
+  ];
+
+  return lines.join('\n');
 }
 
 function getHttpStatusFromError(err: unknown): number {
   const message = err instanceof Error ? err.message : String(err);
   const status = (err as { status?: number })?.status;
   if (typeof status === 'number' && status >= 400 && status < 600) return status;
+  if (message.includes('timed out')) return 504;
   if (message.includes('API_KEY_INVALID') || message.includes('400')) return 400;
   if (message.includes('PERMISSION_DENIED') || message.includes('403')) return 403;
   if (message.includes('RESOURCE_EXHAUSTED') || message.includes('429')) return 429;
   if (message.includes('NOT_FOUND') || message.includes('404')) return 404;
   return 500;
+}
+
+function isHardQuotaError(err: unknown): boolean {
+  const message = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    message.includes('exceeded your current quota') ||
+    message.includes('billing') ||
+    message.includes('quota exceeded')
+  );
 }
 
 function extractSources(steps: unknown): CitationSource[] {
@@ -205,24 +316,42 @@ function extractSources(steps: unknown): CitationSource[] {
   return sources;
 }
 
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function callGeminiWithRetry(
   ai: GoogleGenAI,
   input: string,
   systemInstruction: string
 ): Promise<{ answer: string; sources: CitationSource[] }> {
-  const maxAttempts = 2;
+  const maxAttempts = 3; // initial attempt + 2 retries
   let lastErr: unknown;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      const interaction = await ai.interactions.create({
-        model: MODEL_NAME,
-        input,
-        system_instruction: systemInstruction,
-        tools: [{ type: 'google_search' }],
-        generation_config: { thinking_level: 'low' },
-        store: false,
-      });
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model: MODEL_NAME,
+          input,
+          system_instruction: systemInstruction,
+          tools: [{ type: 'google_search' }],
+          generation_config: { thinking_level: 'low' },
+          store: false,
+        }),
+        8000,
+        'Gemini request'
+      );
 
       const sources = extractSources(interaction.steps);
       const text = interaction.output_text?.trim();
@@ -242,12 +371,15 @@ async function callGeminiWithRetry(
       throw new Error('Empty response from model.');
     } catch (err) {
       lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err);
       const status = getHttpStatusFromError(err);
-      const retryable = status === 429 || status >= 500;
+      const hardQuota = isHardQuotaError(err);
+      const timedOut = msg.includes('timed out');
+      const retryable = !hardQuota && !timedOut && (status === 429 || status >= 500);
       if (!retryable || attempt === maxAttempts) {
         throw err;
       }
-      await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
+      await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
     }
   }
 
@@ -272,9 +404,10 @@ async function startServer() {
 
     const rawLang = typeof body.userLang === 'string' ? body.userLang : 'ar';
     const baseLang = ALLOWED_LANGS.has(rawLang) ? rawLang : 'ar';
-    const detectedLang = detectServerLang(question, baseLang);
+    // Strict rule: any Arabic character forces Darija ('ar') ONLY
+    const detectedLang = /[\u0600-\u06FF]/.test(question) ? 'ar' : detectServerLang(question, baseLang);
     const babyData = sanitizeBabyData(body.babyData);
-    const history = sanitizeHistory(body.history);
+    const history = sanitizeHistory(body.history, detectedLang);
 
     const ai = getGenAIClient();
     if (!ai) {
@@ -293,10 +426,14 @@ async function startServer() {
             .join('\n')}\n\n`
         : '';
 
-    const fullInput = `${historyText}Question: ${question}`;
+    const fullInput =
+      detectedLang === 'ar'
+        ? `${DARIJA_STRICT_RULE}\n\n${historyText}Question: ${question}\n\n${DARIJA_STRICT_RULE}`
+        : `${historyText}Question: ${question}`;
 
     try {
-      const { answer, sources } = await callGeminiWithRetry(ai, fullInput, systemInstruction);
+      const { answer: rawAnswer, sources } = await callGeminiWithRetry(ai, fullInput, systemInstruction);
+      const answer = detectedLang === 'ar' ? sanitizeDarijaOutput(rawAnswer) : rawAnswer;
       res.json({ answer, source: 'gemini', detectedLang, sources });
     } catch (err) {
       const status = getHttpStatusFromError(err);

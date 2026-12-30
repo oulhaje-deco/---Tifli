@@ -87,10 +87,14 @@ export function buildBabyAssistantData(
       : lastFeed.durationMin
         ? `${lastFeed.durationMin}${t.common.minShort}`
         : '';
-    const timePart = formatTimeHM(lastFeed.time);
-    const detail = [amountPart, timePart].filter(Boolean).join(' · ');
-    if (detail) {
-      feedsToday = `${todayFeeds.length}/8 — ${detail}`;
+    if (lang === 'ar') {
+      feedsToday = amountPart ? `${todayFeeds.length}/8، آخر وحدة ${amountPart}` : `${todayFeeds.length}/8`;
+    } else {
+      const timePart = formatTimeHM(lastFeed.time);
+      const detail = [amountPart, timePart].filter(Boolean).join(' · ');
+      if (detail) {
+        feedsToday = `${todayFeeds.length}/8 — ${detail}`;
+      }
     }
   }
 
@@ -180,12 +184,102 @@ export function buildBabyAssistantData(
   };
 }
 
+const DARIJA_REPLACEMENTS: Array<[RegExp, string]> = [
+  [/(?<![A-Za-zÀ-ÿ])pas\s+encore\s+donn[ée]e?s?(?![A-Za-zÀ-ÿ])/gi, 'باقي ما تعطاش'],
+  [/(?<![A-Za-zÀ-ÿ])d[ée]j[àa]\s+donn[ée]e?s?(?![A-Za-zÀ-ÿ])/gi, 'تعطى'],
+  [/(?<![A-Za-zÀ-ÿ])non\s+donn[ée]e?s?(?![A-Za-zÀ-ÿ])/gi, 'باقي ما تعطاش'],
+  [/(?<![A-Za-zÀ-ÿ])pas\s+donn[ée]e?s?(?![A-Za-zÀ-ÿ])/gi, 'باقي ما تعطاش'],
+  [/(?<![A-Za-zÀ-ÿ])not\s+(?:yet\s+)?given(?:\s+yet)?(?![A-Za-zÀ-ÿ])/gi, 'باقي ما تعطاش'],
+  [/(?<![A-Za-zÀ-ÿ])already\s+given(?![A-Za-zÀ-ÿ])/gi, 'تعطى'],
+  [/(?<![A-Za-zÀ-ÿ])en\s+retard(?![A-Za-zÀ-ÿ])/gi, 'فات الوقت'],
+  [/(?<![A-Za-zÀ-ÿ])aujourd['’]hui(?![A-Za-zÀ-ÿ])/gi, 'اليوم'],
+  [/(?<![A-Za-zÀ-ÿ])demain(?![A-Za-zÀ-ÿ])/gi, 'غدا'],
+  [/(?<![A-Za-zÀ-ÿ])hier(?![A-Za-zÀ-ÿ])/gi, 'البارح'],
+  [/(?<![A-Za-zÀ-ÿ])bonjour(?![A-Za-zÀ-ÿ])/gi, 'السلام عليكم'],
+  [/(?<![A-Za-zÀ-ÿ])bonsoir(?![A-Za-zÀ-ÿ])/gi, 'مساء الخير'],
+  [/(?<![A-Za-zÀ-ÿ])merci(?:\s+beaucoup)?(?![A-Za-zÀ-ÿ])/gi, 'شكرا'],
+  [/(?<![A-Za-zÀ-ÿ])m[ée]dicaments?(?![A-Za-zÀ-ÿ])/gi, 'دوا'],
+  [/(?<![A-Za-zÀ-ÿ])medications?(?![A-Za-zÀ-ÿ])/gi, 'دوا'],
+  [/(?<![A-Za-zÀ-ÿ])medicines?(?![A-Za-zÀ-ÿ])/gi, 'دوا'],
+  [/(?<![A-Za-zÀ-ÿ])vitamines?(?![A-Za-zÀ-ÿ])/gi, 'فيتامين'],
+  [/(?<![A-Za-zÀ-ÿ])vitamins?(?![A-Za-zÀ-ÿ])/gi, 'فيتامين'],
+  [/(?<![A-Za-zÀ-ÿ])donn[ée]e?s?(?![A-Za-zÀ-ÿ])/gi, 'تعطى'],
+  [/(?<![A-Za-zÀ-ÿ])donner(?![A-Za-zÀ-ÿ])/gi, 'تعطي'],
+  [/(?<![A-Za-zÀ-ÿ])given(?![A-Za-zÀ-ÿ])/gi, 'تعطى'],
+  [/(?<![A-Za-zÀ-ÿ])biberons?(?![A-Za-zÀ-ÿ])/gi, 'رضعة'],
+  [/(?<![A-Za-zÀ-ÿ])t[ée]t[ée]es?(?![A-Za-zÀ-ÿ])/gi, 'رضعة'],
+  [/(?<![A-Za-zÀ-ÿ])feedings?(?![A-Za-zÀ-ÿ])/gi, 'رضعة'],
+  [/(?<![A-Za-zÀ-ÿ])feeds?(?![A-Za-zÀ-ÿ])/gi, 'رضعات'],
+  [/(?<![A-Za-zÀ-ÿ])bottles?(?![A-Za-zÀ-ÿ])/gi, 'رضعة'],
+  [/(?<![A-Za-zÀ-ÿ])lait(?![A-Za-zÀ-ÿ])/gi, 'حليب'],
+  [/(?<![A-Za-zÀ-ÿ])milk(?![A-Za-zÀ-ÿ])/gi, 'حليب'],
+  [/(?<![A-Za-zÀ-ÿ])vaccinations?(?![A-Za-zÀ-ÿ])/gi, 'تلقيح'],
+  [/(?<![A-Za-zÀ-ÿ])vaccins?(?![A-Za-zÀ-ÿ])/gi, 'تلقيح'],
+  [/(?<![A-Za-zÀ-ÿ])vaccines?(?![A-Za-zÀ-ÿ])/gi, 'تلقيح'],
+  [/(?<![A-Za-zÀ-ÿ])poids(?![A-Za-zÀ-ÿ])/gi, 'وزن'],
+  [/(?<![A-Za-zÀ-ÿ])weight(?![A-Za-zÀ-ÿ])/gi, 'وزن'],
+  [/(?<![A-Za-zÀ-ÿ])taille(?![A-Za-zÀ-ÿ])/gi, 'طول'],
+  [/(?<![A-Za-zÀ-ÿ])height(?![A-Za-zÀ-ÿ])/gi, 'طول'],
+  [/(?<![A-Za-zÀ-ÿ])sommeil(?![A-Za-zÀ-ÿ])/gi, 'نعاس'],
+  [/(?<![A-Za-zÀ-ÿ])dormi(?![A-Za-zÀ-ÿ])/gi, 'نعس'],
+  [/(?<![A-Za-zÀ-ÿ])sleep(?![A-Za-zÀ-ÿ])/gi, 'نعاس'],
+  [/(?<![A-Za-zÀ-ÿ])couches?(?![A-Za-zÀ-ÿ])/gi, 'حفاظة'],
+  [/(?<![A-Za-zÀ-ÿ])diapers?(?![A-Za-zÀ-ÿ])/gi, 'حفاظة'],
+  [/(?<![A-Za-zÀ-ÿ])fi[èe]vres?(?![A-Za-zÀ-ÿ])/gi, 'سخونية'],
+  [/(?<![A-Za-zÀ-ÿ])fever(?![A-Za-zÀ-ÿ])/gi, 'سخونية'],
+  [/(?<![A-Za-zÀ-ÿ])temp[ée]rature(?![A-Za-zÀ-ÿ])/gi, 'حرارة'],
+  [/(?<![A-Za-zÀ-ÿ])temperature(?![A-Za-zÀ-ÿ])/gi, 'حرارة'],
+  [/(?<![A-Za-zÀ-ÿ])m[ée]decins?(?![A-Za-zÀ-ÿ])/gi, 'طبيب'],
+  [/(?<![A-Za-zÀ-ÿ])p[ée]diatres?(?![A-Za-zÀ-ÿ])/gi, 'طبيب'],
+  [/(?<![A-Za-zÀ-ÿ])doctors?(?![A-Za-zÀ-ÿ])/gi, 'طبيب'],
+  [/(?<![A-Za-zÀ-ÿ])urgences?(?![A-Za-zÀ-ÿ])/gi, 'مستعجل'],
+  [/(?<![A-Za-zÀ-ÿ])urgent(?![A-Za-zÀ-ÿ])/gi, 'مستعجل'],
+  [/(?<![A-Za-zÀ-ÿ])emergency(?![A-Za-zÀ-ÿ])/gi, 'مستعجل'],
+  [/(?<![A-Za-zÀ-ÿ])repas(?![A-Za-zÀ-ÿ])/gi, 'ماكلة'],
+  [/(?<![A-Za-zÀ-ÿ])meals?(?![A-Za-zÀ-ÿ])/gi, 'وجبات'],
+  [/(?<![A-Za-zÀ-ÿ])pur[ée]es?(?![A-Za-zÀ-ÿ])/gi, 'بوري'],
+  [/(?<![A-Za-zÀ-ÿ])allergies?(?![A-Za-zÀ-ÿ])/gi, 'حساسية'],
+  [/(?<![A-Za-zÀ-ÿ])allergy(?![A-Za-zÀ-ÿ])/gi, 'حساسية'],
+  [/(?<![A-Za-zÀ-ÿ])mois(?![A-Za-zÀ-ÿ])/gi, 'شهور'],
+  [/(?<![A-Za-zÀ-ÿ])months?(?![A-Za-zÀ-ÿ])/gi, 'شهور'],
+  [/(?<![A-Za-zÀ-ÿ])jours?(?![A-Za-zÀ-ÿ])/gi, 'أيام'],
+  [/(?<![A-Za-zÀ-ÿ])days?(?![A-Za-zÀ-ÿ])/gi, 'أيام'],
+  [/(?<![A-Za-zÀ-ÿ])heures?(?![A-Za-zÀ-ÿ])/gi, 'ساعات'],
+  [/(?<![A-Za-zÀ-ÿ])hours?(?![A-Za-zÀ-ÿ])/gi, 'ساعات'],
+  [/(?<![A-Za-zÀ-ÿ])minutes?(?![A-Za-zÀ-ÿ])/gi, 'دقائق'],
+  [/(?<![A-Za-zÀ-ÿ])semaines?(?![A-Za-zÀ-ÿ])/gi, 'أسابيع'],
+  [/(?<![A-Za-zÀ-ÿ])weeks?(?![A-Za-zÀ-ÿ])/gi, 'أسابيع'],
+  [/(?<![A-Za-zÀ-ÿ])b[ée]b[ée]s?(?![A-Za-zÀ-ÿ])/gi, 'طفل'],
+  [/(?<![A-Za-zÀ-ÿ])baby(?![A-Za-zÀ-ÿ])/gi, 'طفل'],
+  [/(\d)\s*ml(?![A-Za-zÀ-ÿ])/gi, '$1مل'],
+  [/(?<![A-Za-zÀ-ÿ])ml(?![A-Za-zÀ-ÿ])/gi, 'مل'],
+  [/(?<![A-Za-zÀ-ÿ])kg(?![A-Za-zÀ-ÿ])/gi, 'كلغ'],
+  [/(?<![A-Za-zÀ-ÿ])cm(?![A-Za-zÀ-ÿ])/gi, 'سم'],
+];
+
+export function sanitizeDarijaOutput(text: string): string {
+  let out = text;
+  for (const [pattern, replacement] of DARIJA_REPLACEMENTS) {
+    out = out.replace(pattern, replacement);
+  }
+  return out
+    .replace(/\s*\.\s*\./g, '.')
+    .replace(/\s+([،.,!؟])/g, '$1')
+    .replace(/([،.])\s*([،.])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function maybeSanitize(text: string, lang: AppLanguage): string {
+  return lang === 'ar' ? sanitizeDarijaOutput(text) : text;
+}
+
 // If the question mentions any symptom, advice, or "why" question, send directly to Gemini
 // so medical safety warnings and nuanced guidance are always given properly.
 const MEDICAL_OR_OPEN_KEYWORDS = [
   'سخون', 'حرار', 'مريض', 'طبيب', 'علاش', 'كيفاش', 'واش عادي', 'واش مزيان', 'تنفس', 'كيتنفس',
   'كيتقيأ', 'تقيا', 'رد', 'إسهال', 'كيبكي', 'بكاء', 'دم', 'حساس', 'طفح', 'حمراء', 'وجع', 'كيعض',
-  'اسعاف', 'مستعجل', 'خطير', 'نصيحة', 'شنو ندير', 'دوا ديال', 'جرعة', 'ممنوع',
+  'اسعاف', 'مستعجل', 'خطير', 'نصيحة', 'شنو ندير', 'دوا ديال ', 'جرعة', 'ممنوع',
   'fièvre', 'fievre', 'température', 'malade', 'médecin', 'medecin', 'urgence', 'urgent',
   'respire', 'respiration', 'vomit', 'diarrhée', 'diarrhee', 'sang', 'allerg', 'normal',
   'pourquoi', 'comment', 'conseil', 'dose', 'pleure', 'toux', 'rhume', 'éruption',
@@ -200,14 +294,125 @@ const MEDICAL_OR_OPEN_KEYWORDS = [
   'ⴰⵟⴱⵉⴱ', 'ⵜⴰⵡⵍⴰ',
 ];
 
+const URGENT_SYMPTOM_KEYWORDS = [
+  'سخون', 'حرار', 'تنفس', 'كيتنفس', 'دم', 'اسعاف', 'مستعجل', 'خطير', 'تشنج', 'كيتقيأ', 'تقيا', 'إسهال',
+  'fièvre', 'fievre', 'urgence', 'urgent', 'respire', 'respiration', 'sang', 'convulsion', 'vomit', 'diarrhée',
+  'fever', 'emergency', 'urgent', 'breath', 'blood', 'seizure', 'vomit', 'diarrhea',
+  'fiebre', 'urgencia', 'respir', 'sangre',
+  'koorts', 'spoed', 'adem', 'bloed',
+  'fieber', 'notfall', 'atm', 'blut',
+  'febbre', 'emergenza', 'respir', 'sangue',
+  'ⵜⴰⵡⵍⴰ', 'ⴰⵟⴱⵉⴱ',
+];
+
+const GREETING_PATTERNS = [
+  'السلام عليكم', 'سلام عليكم', 'سلام', 'صباح الخير', 'مساء الخير', 'أهلا', 'مرحبا', 'لاباس', 'كيداير',
+  'salam', 'bonjour', 'bonsoir', 'salut', 'coucou',
+  'hello', 'hey', 'good morning', 'good evening',
+  'hola', 'buenos días', 'buenas tardes',
+  'hallo', 'goedemorgen', 'goedenavond',
+  'guten morgen', 'guten abend',
+  'ciao', 'buongiorno', 'buonasera',
+  'azul', 'ⴰⵣⵓⵍ',
+];
+
+const URGENT_FALLBACK_LINES: Record<AppLanguage, string> = {
+  ar: 'سير للطبيب دابا 🚨 إلا كانت الحرارة فوق 38.5 أو صعوبة في التنفس أو بكاء غير عادي، خاص يشوفو الطبيب فالحال.',
+  fr: 'Allez voir un médecin maintenant 🚨 Si la fièvre dépasse 38,5°C, s’il respire mal ou semble abattu, consultez en urgence.',
+  en: 'See a doctor right now 🚨 If fever is above 38.5°C, breathing is difficult, or your baby seems unwell, seek urgent medical care.',
+  es: 'Ve al médico ahora mismo 🚨 Si la fiebre supera 38,5°C, respira mal o parece muy decaído, busca atención urgente.',
+  tzm: 'Ddu ɣer uṭbib imira 🚨 Ma tella tawla iɛeddan 38.5° neɣ ugur n uneffes, ẓer aṭbib s tɣawla.',
+  nl: 'Ga nu meteen naar een dokter 🚨 Bij koorts boven 38,5°C, moeizame ademhaling of sufheid moet je direct medische hulp zoeken.',
+  de: 'Geh sofort zum Arzt 🚨 Bei Fieber über 38,5°C, Atemproblemen oder starker Schlappheit sofort ärztliche Hilfe holen.',
+  it: 'Vai subito dal medico 🚨 Se la febbre supera 38,5°C, respira male o appare molto abbattuto, cerca assistenza urgente.',
+};
+
+const GREETING_REPLIES: Record<AppLanguage, (name: string, feeds: string) => string> = {
+  ar: (name, feeds) => `وعليكم السلام، ${name} رضع اليوم ${feeds} ✅`,
+  fr: (name, feeds) => `Bonjour ! Aujourd’hui ${name} a bu ${feeds} ✅`,
+  en: (name, feeds) => `Hello! Today ${name} had ${feeds} feeds ✅`,
+  es: (name, feeds) => `¡Hola! Hoy ${name} ha tomado ${feeds} ✅`,
+  tzm: (name, feeds) => `Azul! Ass-a ${name} iswa ${feeds} ✅`,
+  nl: (name, feeds) => `Hallo! Vandaag heeft ${name} ${feeds} gehad ✅`,
+  de: (name, feeds) => `Hallo! Heute hat ${name} ${feeds} getrunken ✅`,
+  it: (name, feeds) => `Ciao! Oggi ${name} ha fatto ${feeds} ✅`,
+};
+
+const MEAL_FALLBACK_REPLIES: Record<AppLanguage, (name: string, age: string, mealsToday: string) => string> = {
+  ar: (name, age, mealsToday) =>
+    `لعمر ${age}، تقدر تعطي لـ ${name} بوري ديال خيزو، قرع، كوسا، بطاطا حلوة، تفاح أو بنان مهروس، ومع شوية لحم دجاج أو عدس مطحون مزيان بلا ملح ولا سكر. وجبات اليوم المسجلة: ${mealsToday}.`,
+  fr: (name, age, mealsToday) =>
+    `Pour l’âge de ${age}, ${name} peut manger des purées de carotte, courgette, potiron, patate douce, pomme ou banane écrasée, avec un peu de poulet ou lentilles bien mixés sans sel ni sucre. Repas du jour : ${mealsToday}.`,
+  en: (name, age, mealsToday) =>
+    `At ${age}, ${name} can enjoy smooth purees of carrot, zucchini, pumpkin, sweet potato, apple or mashed banana, plus finely pureed chicken or lentils with no salt or sugar. Meals logged today: ${mealsToday}.`,
+  es: (name, age, mealsToday) =>
+    `Con ${age}, ${name} puede comer purés de zanahoria, calabacín, calabaza, boniato, manzana o plátano chafado, y un poco de pollo o lentejas bien triturados sin sal ni azúcar. Comidas de hoy: ${mealsToday}.`,
+  tzm: (name, age, mealsToday) =>
+    `I lɛemr n ${age}, ${name} izmer ad yečč aburi n xizu, taɣsayt, tabaṭaṭa, tadeffaḥt neɣ abanan, war tisent war sukkar. Imekli n ass-a: ${mealsToday}.`,
+  nl: (name, age, mealsToday) =>
+    `Op ${age} kan ${name} gladde hapjes krijgen van wortel, courgette, pompoen, zoete aardappel, appel of geprakte banaan, en fijngepureerde kip of linzen zonder zout of suiker. Maaltijden vandaag: ${mealsToday}.`,
+  de: (name, age, mealsToday) =>
+    `Mit ${age} kann ${name} Pürees aus Karotte, Zucchini, Kürbis, Süßkartoffel, Apfel oder Banane sowie fein püriertes Huhn oder Linsen ohne Salz und Zucker essen. Heutige Mahlzeiten: ${mealsToday}.`,
+  it: (name, age, mealsToday) =>
+    `A ${age}, ${name} può mangiare puree di carota, zucchina, zucca, patata dolce, mela o banana schiacciata, con pollo o lenticchie ben frullati senza sale né zucchero. Pasti di oggi: ${mealsToday}.`,
+};
+
+const GENERAL_FALLBACK_REPLIES: Record<
+  AppLanguage,
+  (d: BabyAssistantSnapshot, medSummary: string) => string
+> = {
+  ar: (d, medSummary) =>
+    `حسب الداتا ديال ${d.name} (${d.age}): الوزن ${d.weight}، رضع اليوم ${d.feedsToday}، النعاس ${d.sleepToday}. ${medSummary}، والتلقيح الجاي: ${d.nextVaccine}.`,
+  fr: (d, medSummary) =>
+    `Selon les données de ${d.name} (${d.age}) : poids ${d.weight}, repas/biberons ${d.feedsToday}, sommeil ${d.sleepToday}. ${medSummary}. Prochain vaccin : ${d.nextVaccine}.`,
+  en: (d, medSummary) =>
+    `From ${d.name}'s data (${d.age}): weight ${d.weight}, feeds today ${d.feedsToday}, sleep ${d.sleepToday}. ${medSummary}. Next vaccine: ${d.nextVaccine}.`,
+  es: (d, medSummary) =>
+    `Según los datos de ${d.name} (${d.age}): peso ${d.weight}, tomas hoy ${d.feedsToday}, sueño ${d.sleepToday}. ${medSummary}. Próxima vacuna: ${d.nextVaccine}.`,
+  tzm: (d, medSummary) =>
+    `S tnefkin n ${d.name} (${d.age}): taẓayt ${d.weight}, tisit ass-a ${d.feedsToday}, iḍes ${d.sleepToday}. ${medSummary}. Tagzzayt d-iteddun: ${d.nextVaccine}.`,
+  nl: (d, medSummary) =>
+    `Volgens de gegevens van ${d.name} (${d.age}): gewicht ${d.weight}, voeding vandaag ${d.feedsToday}, slaap ${d.sleepToday}. ${medSummary}. Volgende vaccinatie: ${d.nextVaccine}.`,
+  de: (d, medSummary) =>
+    `Laut ${d.name}s Daten (${d.age}): Gewicht ${d.weight}, Fütterungen heute ${d.feedsToday}, Schlaf ${d.sleepToday}. ${medSummary}. Nächste Impfung: ${d.nextVaccine}.`,
+  it: (d, medSummary) =>
+    `Dai dati di ${d.name} (${d.age}): peso ${d.weight}, poppate oggi ${d.feedsToday}, sonno ${d.sleepToday}. ${medSummary}. Prossimo vaccino: ${d.nextVaccine}.`,
+};
+
 function includesAny(text: string, keywords: string[]): boolean {
   return keywords.some((kw) => text.includes(kw));
+}
+
+function buildRealMedicineAnswer(db: TifliDB, babyName: string, lang: AppLanguage, t: Translations): string {
+  const today = todayISO();
+  const activeMeds = db.medicines.filter((m) => m.active);
+  if (activeMeds.length === 0) {
+    if (lang === 'ar') return `ما كاين حتى دوا مسجل دابا لـ ${babyName}.`;
+    return fmt(t.assistant.localMedicineReply, { value: t.common.none });
+  }
+
+  const lines = activeMeds.map((m) => {
+    const givenToday = m.lastGivenAt ? isSameDay(m.lastGivenAt, today) : false;
+    if (lang === 'ar') {
+      return givenToday
+        ? `آه، ${m.name} تعطى اليوم ✅`
+        : `لا، ${m.name} باقي ما تعطاش اليوم`;
+    }
+    return `${m.name} - ${givenToday ? t.assistant.medGiven : t.assistant.medPending}`;
+  });
+
+  if (lang === 'ar') {
+    return lines.join(' · ');
+  }
+  return fmt(t.assistant.localMedicineReply, { value: lines.join(' | ') });
 }
 
 export function tryLocalBabyAnswer(
   question: string,
   babyData: BabyAssistantSnapshot,
-  t: Translations
+  t: Translations,
+  db?: TifliDB,
+  lang: AppLanguage = 'ar'
 ): string | null {
   const q = question.toLowerCase().trim();
   if (!q) return null;
@@ -215,6 +420,16 @@ export function tryLocalBabyAnswer(
   // Never short-circuit medical symptoms or open-ended advice questions
   if (includesAny(q, MEDICAL_OR_OPEN_KEYWORDS)) {
     return null;
+  }
+
+  // Pure greeting -> quick warm greeting + live feed summary (no Gemini round-trip needed)
+  if (
+    includesAny(q, GREETING_PATTERNS) &&
+    q.split(/\s+/).length <= 5 &&
+    !includesAny(q, ['دوا', 'وزن', 'تلقيح', 'نعاس', 'حفاظة', 'ماكلة', 'ياكل', 'manger', 'eat', 'vaccin', 'poids'])
+  ) {
+    const greeter = GREETING_REPLIES[lang] || GREETING_REPLIES.ar;
+    return greeter(babyData.name, babyData.feedsToday);
   }
 
   // Feeding
@@ -296,7 +511,7 @@ export function tryLocalBabyAnswer(
     return fmt(t.assistant.localDiaperReply, { name: babyData.name, value: babyData.diapersToday });
   }
 
-  // Medicine
+  // Medicine — always checks REAL db.medicines state directly!
   if (
     includesAny(q, [
       'دوا', 'دواء', 'فيتامين', 'ميديكامون',
@@ -309,10 +524,131 @@ export function tryLocalBabyAnswer(
       'ⴰⵙⴰⴼⴰⵔ',
     ])
   ) {
+    if (db) {
+      return buildRealMedicineAnswer(db, babyData.name, lang, t);
+    }
     return fmt(t.assistant.localMedicineReply, { value: babyData.medicine });
   }
 
   return null;
+}
+
+function buildLocalFallbackAnswer(
+  question: string,
+  babyData: BabyAssistantSnapshot,
+  db: TifliDB,
+  lang: AppLanguage,
+  t: Translations
+): string {
+  const q = question.toLowerCase().trim();
+
+  // 1. Urgent medical symptoms -> always warn clearly first!
+  if (includesAny(q, URGENT_SYMPTOM_KEYWORDS)) {
+    const base = URGENT_FALLBACK_LINES[lang] || URGENT_FALLBACK_LINES.ar;
+    if (lang === 'ar' && babyData.latestFever && babyData.latestFever !== t.common.none) {
+      return `${base} آخر قياس حرارة مسجل: ${babyData.latestFever}.`;
+    }
+    return base;
+  }
+
+  // 2. Solid foods / nutrition (e.g., "شنو نعطيه ياكل في 8 شهور؟")
+  if (
+    includesAny(q, [
+      'ياكل', 'ماكلة', 'أكل', 'اكل', 'وجبة', 'وجبات', 'بوري', 'فطور', 'غدا', 'عشا',
+      'manger', 'repas', 'purée', 'puree', 'solide',
+      'eat', 'food', 'meal', 'solid',
+      'comer', 'comida', 'puré',
+      'eten', 'maaltijd', 'hapje',
+      'essen', 'mahlzeit', 'brei',
+      'mangiare', 'pappa', 'pasti',
+    ])
+  ) {
+    const mealReply = MEAL_FALLBACK_REPLIES[lang] || MEAL_FALLBACK_REPLIES.ar;
+    return mealReply(babyData.name, babyData.age, babyData.mealsToday);
+  }
+
+  // 3. Direct medicine / vaccine / feed / growth fallback if open question mentioned them
+  if (includesAny(q, ['دوا', 'دواء', 'فيتامين', 'médicament', 'medicine', 'vitamin'])) {
+    return buildRealMedicineAnswer(db, babyData.name, lang, t);
+  }
+  if (includesAny(q, ['تلقيح', 'vaccin', 'vaccine', 'vacuna'])) {
+    return fmt(t.assistant.localVaccineReply, { value: babyData.nextVaccine });
+  }
+  if (includesAny(q, ['موعد', 'طبيب', 'rendez-vous', 'appointment', 'cita'])) {
+    if (lang === 'ar') return `أقرب موعد مسجل لـ ${babyData.name}: ${babyData.upcomingAppointment}.`;
+    return `${babyData.name}: ${babyData.upcomingAppointment}`;
+  }
+  if (includesAny(q, ['حساسية', 'allerg'])) {
+    if (lang === 'ar') return `الحساسية المسجلة لـ ${babyData.name}: ${babyData.allergies}.`;
+    return `${babyData.name}: ${babyData.allergies}`;
+  }
+
+  // 4. Friendly live summary from Adam's data
+  const medSummary = buildRealMedicineAnswer(db, babyData.name, lang, t);
+  const general = GENERAL_FALLBACK_REPLIES[lang] || GENERAL_FALLBACK_REPLIES.ar;
+  return general(babyData, medSummary);
+}
+
+async function fetchAskWithRetry(bodyPayload: unknown): Promise<{
+  ok: boolean;
+  answer?: string;
+  detectedLang?: string;
+  sources?: AssistantSource[];
+}> {
+  const maxAttempts = 3; // initial + 2 retries
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 9500);
+    try {
+      const res = await fetch('/api/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyPayload),
+        signal: controller.signal,
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        answer?: string;
+        error?: string;
+        detectedLang?: string;
+        sources?: AssistantSource[];
+      };
+
+      if (res.ok && payload.answer) {
+        return {
+          ok: true,
+          answer: payload.answer,
+          detectedLang: payload.detectedLang,
+          sources: payload.sources,
+        };
+      }
+
+      // Do not waste time retrying non-transient quota/config errors
+      if (
+        payload.error === 'RATE_LIMITED' ||
+        payload.error === 'GEMINI_API_KEY_MISSING' ||
+        payload.error === 'API_KEY_ERROR' ||
+        res.status === 400 ||
+        res.status === 403 ||
+        res.status === 429 ||
+        res.status === 504
+      ) {
+        return { ok: false };
+      }
+    } catch (err) {
+      // Do not stack multiple 9.5s timeouts when upstream is stalled
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return { ok: false };
+      }
+      // Transient network error — retry up to maxAttempts
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+
+    if (attempt < maxAttempts) {
+      await new Promise((resolve) => window.setTimeout(resolve, 450 * attempt));
+    }
+  }
+  return { ok: false };
 }
 
 export async function askBabyAssistant(
@@ -321,57 +657,61 @@ export async function askBabyAssistant(
   db: TifliDB,
   history: AssistantMessage[]
 ): Promise<AskAssistantResult> {
-  // 0. Automatically detect the language the parent spoke/typed
-  const detectedLang = detectLanguageFromText(question, userLang);
+  // 0. Strict rule: ANY Arabic character forces Darija ('ar') ONLY
+  const detectedLang: AppLanguage = /[\u0600-\u06FF]/.test(question)
+    ? 'ar'
+    : detectLanguageFromText(question, userLang);
   const replyT = getTranslations(detectedLang);
   const liveBabyData = buildBabyAssistantData(db, detectedLang, replyT);
 
-  // 1. Fast instant answer from live Firebase-synced baby data when question matches direct tracked stats
-  const local = tryLocalBabyAnswer(question, liveBabyData, replyT);
+  // 1. Fast instant answer from live Tifli/Firebase baby data (greetings, feed, medicine, growth, vaccine, sleep, diapers)
+  const local = tryLocalBabyAnswer(question, liveBabyData, replyT, db, detectedLang);
   if (local) {
-    return { answer: local, source: 'data', detectedLang };
+    return { answer: maybeSanitize(local, detectedLang), source: 'data', detectedLang };
   }
 
-  // 2. Otherwise call server-side Gemini endpoint with full live baby context + Google Search grounding
+  // 2. Keep history strictly matched to target language so old French turns never leak into Darija replies
   const compactHistory = history
-    .filter((m) => !m.isError)
+    .filter((m) => {
+      if (m.isError) return false;
+      if (detectedLang === 'ar') {
+        const hasArabic = /[\u0600-\u06FF]/.test(m.text);
+        const hasFrenchLeak = /\b(médicament|medicament|pas encore|donné|biberon|vaccin|poids|sommeil|couche)\b/i.test(m.text);
+        return hasArabic && !hasFrenchLeak;
+      }
+      return !m.lang || m.lang === detectedLang;
+    })
     .slice(-6)
     .map((m) => ({ role: m.role, text: m.text }));
 
-  const res = await fetch('/api/ask', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      question,
-      userLang: detectedLang,
-      babyData: liveBabyData,
-      history: compactHistory,
-    }),
+  // 3. Call server-side Gemini endpoint with retries + timeout
+  const remote = await fetchAskWithRetry({
+    question,
+    userLang: detectedLang,
+    babyData: liveBabyData,
+    history: compactHistory,
   });
 
-  const payload = (await res.json().catch(() => ({}))) as {
-    answer?: string;
-    error?: string;
-    message?: string;
-    detectedLang?: string;
-    sources?: AssistantSource[];
-  };
-
-  if (!res.ok || !payload.answer) {
-    if (payload.error === 'GEMINI_API_KEY_MISSING' || payload.error === 'API_KEY_ERROR') {
-      throw new Error(replyT.assistant.errApiKey);
-    }
-    if (payload.error === 'RATE_LIMITED') {
-      throw new Error(replyT.assistant.errRateLimit);
-    }
-    throw new Error(replyT.assistant.errGeneric);
+  if (remote.ok && remote.answer) {
+    const finalLang =
+      detectedLang === 'ar'
+        ? 'ar'
+        : isValidLanguage(remote.detectedLang)
+          ? remote.detectedLang
+          : detectedLang;
+    return {
+      answer: maybeSanitize(remote.answer, finalLang),
+      source: 'gemini',
+      detectedLang: finalLang,
+      sources: Array.isArray(remote.sources) ? remote.sources : undefined,
+    };
   }
 
-  const finalLang = isValidLanguage(payload.detectedLang) ? payload.detectedLang : detectedLang;
+  // 4. Seamless fallback to Adam's live local data instead of showing "ما قدرناش نجاوبو دابا"
+  const fallbackAnswer = buildLocalFallbackAnswer(question, liveBabyData, db, detectedLang, replyT);
   return {
-    answer: payload.answer,
-    source: 'gemini',
-    detectedLang: finalLang,
-    sources: Array.isArray(payload.sources) ? payload.sources : undefined,
+    answer: maybeSanitize(fallbackAnswer, detectedLang),
+    source: 'data',
+    detectedLang,
   };
 }

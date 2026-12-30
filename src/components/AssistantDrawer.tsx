@@ -595,9 +595,12 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({ open, onClose 
                             msg.source === 'data' ? 'text-[#15803D]' : 'text-[#0E7490]'
                           }`}
                         >
-                          {msg.source === 'data'
-                            ? fmt(aiT.assistant.sourceData, { name: babyData.name })
-                            : aiT.assistant.sourceGemini}
+                          {(() => {
+                            const msgT = getTranslations(msg.lang || aiLang);
+                            return msg.source === 'data'
+                              ? fmt(msgT.assistant.sourceData, { name: babyData.name })
+                              : msgT.assistant.sourceGemini;
+                          })()}
                         </span>
                       ) : (
                         <span />

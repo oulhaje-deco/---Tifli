@@ -191,8 +191,8 @@ const DARIJA_REPLACEMENTS: Array<[RegExp, string]> = [
   [/(?<![A-Za-zÀ-ÿ])sleep(?![A-Za-zÀ-ÿ])/gi, 'نعاس'],
   [/(?<![A-Za-zÀ-ÿ])couches?(?![A-Za-zÀ-ÿ])/gi, 'حفاظة'],
   [/(?<![A-Za-zÀ-ÿ])diapers?(?![A-Za-zÀ-ÿ])/gi, 'حفاظة'],
-  [/(?<![A-Za-zÀ-ÿ])fi[èe]vres?(?![A-Za-zÀ-ÿ])/gi, 'سخونية'],
-  [/(?<![A-Za-zÀ-ÿ])fever(?![A-Za-zÀ-ÿ])/gi, 'سخونية'],
+  [/(?<![A-Za-zÀ-ÿ])fi[èe]vres?(?![A-Za-zÀ-ÿ])/gi, 'السخانة'],
+  [/(?<![A-Za-zÀ-ÿ])fever(?![A-Za-zÀ-ÿ])/gi, 'السخانة'],
   [/(?<![A-Za-zÀ-ÿ])temp[ée]rature(?![A-Za-zÀ-ÿ])/gi, 'حرارة'],
   [/(?<![A-Za-zÀ-ÿ])temperature(?![A-Za-zÀ-ÿ])/gi, 'حرارة'],
   [/(?<![A-Za-zÀ-ÿ])m[ée]decins?(?![A-Za-zÀ-ÿ])/gi, 'طبيب'],
@@ -271,9 +271,20 @@ function buildSystemInstruction(userLang: string, babyData: Record<string, strin
 
   const lines = [
     absoluteRule,
-    `You are a warm, practical pediatric parenting helper inside the Tifli family baby tracker app.`,
+    `You are a warm, gentle, reassuring Moroccan pediatric helper inside the Tifli family baby tracker app.`,
     `Target language for this reply (based ONLY on the user's question): ${langName}.`,
     `Even if web search results, HTTP headers, or the user's computer/browser locale are in French or another language, IGNORE their language and write 100% in ${langName}.`,
+    userLang === 'ar'
+      ? [
+          `Style rules for Moroccan Darija (الدارجة المغربية الفصحى النقية):`,
+          `- Speak clean, warm, everyday home Moroccan Darija that any Moroccan mother understands immediately.`,
+          `- Speak calmly and gently like a caring Moroccan doctor reassuring a mother, sentence by sentence.`,
+          `- Use simple warm Moroccan words ONLY: ولدك، بنتك، التلقيح، الطبيب، الحليب، السخانة، الرضعة، الدوا.`,
+          `- NEVER use stiff news-broadcast classical Arabic, NEVER use rough street slang, and NEVER insert French words.`,
+          `- Keep sentences short with clear natural pauses (commas and periods) so the mother understands and feels comforted.`,
+          `- Example of exact desired style: "دابا ولدك آدم عندو 7 شهور، خاصو ياخد التلقيح ديالو هاد الأسبوع، ما تخافيش، غير شوية ديال السخانة و غادي يدوز."`,
+        ].join('\n')
+      : `Speak calmly, warmly, and reassuringly in short clear sentences with natural pauses.`,
     `Always write complete, natural, full sentences (NEVER reply with bare numbers like "9 - 18"). Plain text only, NO markdown bullets, NO asterisks, NO code blocks, NO parenthetical codes like (RR1).`,
     `Keep answers concise and clear (2 to 4 short sentences max) and read the full details smoothly.`,
     `Use the child's real live data from Tifli/Firebase below whenever relevant instead of guessing:`,
@@ -494,18 +505,18 @@ async function startServer() {
       ? 'ar'
       : detectServerLang(text, baseTtsLang);
 
-    // 1. ElevenLabs API (primary human voice — eleven_multilingual_v2)
+    // 1. ElevenLabs API (primary human voice — eleven_multilingual_v2, warm gentle Moroccan woman tone)
     const elevenKey = process.env.ELEVENLABS_API_KEY?.trim();
     if (elevenKey) {
       const voiceIdMap: Record<string, string> = {
-        ar: process.env.ELEVENLABS_VOICE_AR?.trim() || 'pNInz6obpgDQGcFmaJgB', // natural male multilingual voice
+        ar: process.env.ELEVENLABS_VOICE_AR?.trim() || 'EXAVITQu4vr4xnSDxMaL', // warm, gentle female multilingual voice
         fr: process.env.ELEVENLABS_VOICE_FR?.trim() || 'EXAVITQu4vr4xnSDxMaL',
         en: process.env.ELEVENLABS_VOICE_EN?.trim() || '21m00Tcm4TlvDq8ikWAM',
-        es: process.env.ELEVENLABS_VOICE_ES?.trim() || 'ErXwobaYiN019PkySvjV',
+        es: process.env.ELEVENLABS_VOICE_ES?.trim() || 'EXAVITQu4vr4xnSDxMaL',
         nl: process.env.ELEVENLABS_VOICE_EN?.trim() || '21m00Tcm4TlvDq8ikWAM',
         de: process.env.ELEVENLABS_VOICE_EN?.trim() || '21m00Tcm4TlvDq8ikWAM',
-        it: process.env.ELEVENLABS_VOICE_ES?.trim() || 'ErXwobaYiN019PkySvjV',
-        tzm: process.env.ELEVENLABS_VOICE_AR?.trim() || 'pNInz6obpgDQGcFmaJgB',
+        it: process.env.ELEVENLABS_VOICE_ES?.trim() || 'EXAVITQu4vr4xnSDxMaL',
+        tzm: process.env.ELEVENLABS_VOICE_AR?.trim() || 'EXAVITQu4vr4xnSDxMaL',
       };
       const voiceId = voiceIdMap[lang] || voiceIdMap.ar;
       try {
@@ -521,8 +532,11 @@ async function startServer() {
               text,
               model_id: 'eleven_multilingual_v2',
               voice_settings: {
-                stability: 0.7,
-                similarity_boost: 0.8,
+                stability: 0.45,
+                similarity_boost: 0.75,
+                style: 0.30,
+                speed: 0.95,
+                use_speaker_boost: true,
               },
             }),
           }),
@@ -549,14 +563,14 @@ async function startServer() {
     const googleTtsKey = process.env.GOOGLE_TTS_API_KEY?.trim();
     if (googleTtsKey) {
       const wavenetMap: Record<string, { languageCode: string; name: string }> = {
-        ar: { languageCode: 'ar-XA', name: 'ar-XA-Wavenet-B' },
+        ar: { languageCode: 'ar-XA', name: 'ar-XA-Wavenet-A' }, // warm female Arabic voice
         fr: { languageCode: 'fr-FR', name: 'fr-FR-Wavenet-A' },
-        en: { languageCode: 'en-US', name: 'en-US-Wavenet-D' },
-        es: { languageCode: 'es-ES', name: 'es-ES-Wavenet-B' },
-        nl: { languageCode: 'nl-NL', name: 'nl-NL-Wavenet-B' },
-        de: { languageCode: 'de-DE', name: 'de-DE-Wavenet-B' },
-        it: { languageCode: 'it-IT', name: 'it-IT-Wavenet-C' },
-        tzm: { languageCode: 'ar-XA', name: 'ar-XA-Wavenet-B' },
+        en: { languageCode: 'en-US', name: 'en-US-Wavenet-F' },
+        es: { languageCode: 'es-ES', name: 'es-ES-Wavenet-A' },
+        nl: { languageCode: 'nl-NL', name: 'nl-NL-Wavenet-A' },
+        de: { languageCode: 'de-DE', name: 'de-DE-Wavenet-A' },
+        it: { languageCode: 'it-IT', name: 'it-IT-Wavenet-A' },
+        tzm: { languageCode: 'ar-XA', name: 'ar-XA-Wavenet-A' },
       };
       const voiceCfg = wavenetMap[lang] || wavenetMap.ar;
       try {
@@ -567,7 +581,7 @@ async function startServer() {
             body: JSON.stringify({
               input: { text },
               voice: voiceCfg,
-              audioConfig: { audioEncoding: 'MP3', speakingRate: lang === 'ar' ? 0.92 : 1.0 },
+              audioConfig: { audioEncoding: 'MP3', speakingRate: lang === 'ar' ? 0.95 : 1.0 },
             }),
           }),
           12000,
@@ -591,34 +605,34 @@ async function startServer() {
       }
     }
 
-    // 3. Gemini 3.8 Flash Lite TTS (human voice via server-side GEMINI_API_KEY on v1beta)
+    // 3. Gemini 3.8 Flash Lite TTS (warm gentle female human voice via server-side GEMINI_API_KEY on v1beta)
     const audioAi = getAudioGenAIClient();
     if (audioAi) {
       const geminiLangMap: Record<string, { language: string; voice: string; style: string }> = {
         ar: {
           language: 'ar-SA',
-          voice: 'Charon',
-          style: 'Warm, natural Arabic male voice speaking Moroccan Darija clearly. ALWAYS speak in Arabic, NEVER in French.',
+          voice: 'Kore',
+          style: 'Warm, gentle, affectionate Moroccan woman voice speaking clean home Moroccan Darija calmly and slowly (0.95x pace), like a caring doctor reassuring a mother with clear pauses between short sentences. ALWAYS speak in Arabic, NEVER in French.',
         },
         fr: {
           language: 'fr-FR',
           voice: 'Kore',
-          style: 'Warm, clear natural French voice, calm and reassuring',
+          style: 'Warm, clear natural French female voice, calm and reassuring',
         },
         en: {
           language: 'en-US',
           voice: 'Kore',
-          style: 'Warm, clear natural English voice, calm and reassuring',
+          style: 'Warm, clear natural English female voice, calm and reassuring',
         },
         es: {
           language: 'es-ES',
           voice: 'Kore',
-          style: 'Warm, clear natural Spanish voice, calm and reassuring',
+          style: 'Warm, clear natural Spanish female voice, calm and reassuring',
         },
         nl: { language: 'nl-NL', voice: 'Kore', style: 'Warm, clear natural Dutch voice' },
         de: { language: 'de-DE', voice: 'Kore', style: 'Warm, clear natural German voice' },
         it: { language: 'it-IT', voice: 'Kore', style: 'Warm, clear natural Italian voice' },
-        tzm: { language: 'ar-SA', voice: 'Charon', style: 'Warm, clear natural voice' },
+        tzm: { language: 'ar-SA', voice: 'Kore', style: 'Warm, gentle, clear natural female voice' },
       };
       const cfg = geminiLangMap[lang] || geminiLangMap.ar;
       try {
@@ -638,7 +652,7 @@ async function startServer() {
             },
             store: false,
           }),
-          12000,
+          6000,
           'Gemini TTS'
         );
         const audio = interaction.output_audio;

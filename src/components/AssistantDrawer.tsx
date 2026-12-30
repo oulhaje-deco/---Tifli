@@ -51,7 +51,7 @@ const AI_LANG_MODE_KEY = 'tifli_ai_lang_mode';
 type AiLangMode = 'auto' | AppLanguage;
 
 const VOICE_TEST_SAMPLES: Record<AppLanguage, string> = {
-  ar: 'السلام عليكم، أنا المساعد الذكي ديال تطبيق طفلي. الصوت دابا صافي وطبيعي بالدارجة المغربية.',
+  ar: 'السلام عليكم، أنا هنا باش نعاونك مع ولدك آدم. قولي ليا شنو بغيتي نعاونك فيه اليوم؟',
   fr: 'Bonjour, je suis votre assistant vocal dans Tifli. La voix française est maintenant claire et naturelle.',
   en: 'Hello, I am your voice assistant in Tifli. Your English voice is now clear and natural.',
   es: 'Hola, soy tu asistente de voz en Tifli. La voz en español ahora es clara y natural.',

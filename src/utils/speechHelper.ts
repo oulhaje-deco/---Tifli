@@ -380,11 +380,14 @@ function selectBrowserVoice(
   if (voices.length === 0) return null;
 
   if (lang === 'ar' || lang === 'tzm') {
+    const arVoices = voices.filter(
+      (v) => v.lang.toLowerCase().startsWith('ar') || /arabic|hoda|layla|laila|salma|amira|zariyah|fatima|naay|majed/i.test(v.name)
+    );
     return (
-      voices.find((v) => v.lang.toLowerCase() === 'ar-ma') ||
-      voices.find((v) => v.lang.toLowerCase() === 'ar-sa') ||
-      voices.find((v) => v.lang.toLowerCase().startsWith('ar')) ||
-      voices.find((v) => /arabic|majed|naay|hoda|maged|tarik|layla|laila/i.test(v.name)) ||
+      arVoices.find((v) => /hoda|layla|laila|salma|amira|zariyah|fatima|mouna|nadia|female/i.test(v.name)) ||
+      arVoices.find((v) => v.lang.toLowerCase() === 'ar-ma') ||
+      arVoices.find((v) => v.lang.toLowerCase() === 'ar-sa') ||
+      arVoices[0] ||
       null
     );
   }
@@ -433,8 +436,8 @@ async function speakWithBrowserTts(
     } else {
       utterance.lang = BROWSER_TTS_LANGS[lang] || 'ar-SA';
     }
-    utterance.rate = lang === 'ar' ? 0.95 : 1.0;
-    utterance.pitch = 1.0;
+    utterance.rate = lang === 'ar' ? 0.9 : 1.0;
+    utterance.pitch = lang === 'ar' ? 1.02 : 1.0;
 
     utterance.onstart = () => {
       if (token !== activeAudioToken) return;
